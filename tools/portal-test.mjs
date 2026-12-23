@@ -33,15 +33,16 @@ const arrived = async (realm) => {
     process.exit(1);
   }
 };
-/** what is on the GPU: everything the scene draws is uploaded once first (a geometry or a texture only goes up when it is first drawn, so the count would otherwise depend on where the camera happened to look) */
+/**
+ * What is on the GPU. A geometry or a texture only goes up when it is first drawn, so everything there is, seen or not, hidden or not (a portal not open yet, a batch of particles before its first leaf flies), is drawn
+ * once before it is counted: otherwise the count depends on where the camera happened to look and on what had happened by then.
+ */
 const memory = () => ev(() => {
-  const g = window.__game, r = g.gfx.renderer, culled = [], root = g.counter.root, shown = root.visible;
-  const idle = [];
-  g.scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } if (/^fx:/.test(o.name) && !o.visible) { idle.push(o); o.visible = true; } });          // (a batch of particles is hidden, and not on the GPU, until its first leaf or feather flies: that is chance, not a leak)
+  const g = window.__game, r = g.gfx.renderer, was = [];
+  for (const root of [g.scene, g.overlay.scene]) root.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
   r.render(g.scene, g.camera);
-  for (const o of idle) o.visible = false;
-  root.visible = true; r.render(g.overlay.scene, g.overlay.camera); root.visible = shown;          // (the gem counter's numerals go up when it first shows)
-  for (const o of culled) o.frustumCulled = true;
+  r.render(g.overlay.scene, g.overlay.camera);
+  for (const [o, visible, culled] of was) { o.visible = visible; o.frustumCulled = culled; }
   const m = r.info.memory, uniq = (root) => { const set = new Set(); root.traverse((o) => { if (o.geometry) set.add(o.geometry); }); return set.size; };
   return { geos: m.geometries, tex: m.textures, scene: uniq(g.scene), overlay: uniq(g.overlay.scene) };
 });
@@ -103,6 +104,7 @@ await check('jump-outside-the-ring', async () => {
   return { ok: !before.inZone && !r.carry && r.state === 'play' && r.events === 0, ...before, ...r };
 });
 
+await memory();          // (the painted textures are one library for every world and stay on the GPU: all of the Vale's go up now, on the first visit, not some of them on the second)
 await check('jump-inside-the-ring', async () => {
   // inside it the light picks him up: he is carried (no control), spirals up round the lantern and the trip begins when he enters the portal
   await inRoom(2.4, 3.2);

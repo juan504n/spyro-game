@@ -38,14 +38,27 @@ export function creditsLines(places) {
   add('', 'gap');
   add('THE DAWN', 'title');
   add('THE LANTERNS BURN. THE DOORS SHINE GOLD.');
-  add('THE GUARDIAN KEEPS HIS COURT, AND HIS CROWN IS ALIGHT.');
+  add('THE GUARDIAN KEEPS HIS COURT,');
+  add('AND HIS CROWN IS ALIGHT.');
   add('', 'gap');
   add('THANK YOU FOR PLAYING', 'title');
   return L;
 }
 
-/** how many pixels a credits line takes (a gap is half a line) */
-export const lineHeight = (l) => (l.kind === 'gap' ? 8 : l.kind === 'title' ? 20 : 13);
+/** how much of the scroll a line of the credits takes, in dp (720 to the picture's height; a gap is most of a line, a title has room round it) */
+export const lineHeight = (l) => (l.kind === 'gap' ? 30 : l.kind === 'title' ? 76 : 40);
+const SPEED = 62, HOLD = 2.6, OUT = 0.6;                    // (dp a second; how long the last line stands in the middle; how long it fades)
+
+/**
+ * The credits at time `t`, drawn `z` times their size: { lines: [{ line, y }] with y the line's foot in dp, out (1, falling to 0 as the last line fades), done }. They come up from under the picture until the last line
+ * stands in the middle, wait there and fade.
+ */
+export function creditsRoll(lines, t, z = 1) {
+  let h = 0, y = 0;                                         // (a title's foot stands over the room it leaves for its rule and the line below)
+  const at = lines.map((line) => { h += lineHeight(line) * z; y = h - (line.kind === 'title' ? 18 * z : 0); return { line, y }; });
+  const end = 720 + y - 376, stop = end / (SPEED * z), k = Math.min(t, stop) * SPEED * z;
+  return { lines: at.map(({ line, y }) => ({ line, y: 720 + y - k })), out: Math.max(0, Math.min(1, (stop + HOLD + OUT - t) / OUT)), done: t >= stop + HOLD + OUT, seconds: stop + HOLD + OUT };
+}
 
 /**
  * The shot of the court while the Guardian speaks: low in front of the dais at first, looking up at him, then round to his side and up, over twelve seconds (`t` is the time since the shot began, which

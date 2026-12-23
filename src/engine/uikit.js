@@ -1,4 +1,4 @@
-// THE UI KIT: the look of what is drawn on the UI layer (engine/uilayer.js) - the HUD (game/hud.js) and the menus (game/menu.js): translucent glass panels with a thin light edge, slim pill gauges, a clean sans type,
+// THE UI KIT: the look of what is drawn on the UI layer (engine/uilayer.js) - the HUD (game/hud.js), the menus (game/menu.js), the title, the loading screens and the words of the cutscenes (game/captions.js): translucent glass panels with a thin light edge, slim pill gauges, a clean sans type,
 // and a few small icons drawn as vectors. Everything takes a Canvas2D context in dp (the layer's layout space, 720 dp high).
 
 // ---- the look ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

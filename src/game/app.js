@@ -14,16 +14,13 @@ import { DebugHud } from './debug.js';
 import { introShot, finaleShot, gateShot, makeOpening } from './cinematics.js';
 import { LoadScreen } from './loadscreen.js';
 import { drawTitle, drawDusk, OPEN } from './titlescreen.js';
-import { SPEECH, creditsLines, lineHeight, endingShot } from './ending.js';
-import { drawPanel } from '../engine/textures/ui.js';
+import { SPEECH, creditsLines, creditsRoll, endingShot } from './ending.js';
+import { drawIntro, drawCredits, creditsScale } from './captions.js';
 import { T, rr, panel, txt, measure, uiScale } from '../engine/uikit.js';
-import { drawText } from '../engine/textures/font.js';
 import { U, setTextureHD } from '../engine/materials.js';
 import { HD } from '../engine/textures/hd/index.js';
 import { fatal, explain } from '../engine/fatal.js';
 
-const GOLD = ['#fff4b0', '#ffc03c', '#e07818'];
-const INK = '#120c1c';
 /** seconds the hero blinks untouchable after the TRAVEL menu has brought him somewhere (as after a respawn): a Snuffer that notices him as he arrives does not get a free hit */
 const WARP_GRACE = 3;
 /** the confirm control's name for whatever the player is using right now */
@@ -366,24 +363,24 @@ class App {
     g.locked = g.player.locked = true;                       // (the dialogue gave him back to the game for a moment)
     g.hud.visible = false;
     this.credits = creditsLines([...DOORS.filter((d) => d.target).map((d) => d.name), 'THE GUARDIAN\'S COURT']);
-    this.creditsH = this.credits.reduce((n, l) => n + lineHeight(l), 0);
+    this.creditsZ = 0;                                       // (how big they are drawn: known once there is a canvas to measure them on)
   }
 
   _drawCredits(dt, snap) {
-    const pix = this.gfx.hud, W = pix.w, H = pix.h, bar = 26, speed = 21;
     this.creditsT += dt;
-    let y = H - bar - this.creditsT * speed;
-    for (const l of this.credits) {
-      const h = lineHeight(l);
-      if (l.kind !== 'gap' && y > bar - 14 && y < H - bar + 2) {
-        const o = l.kind === 'title' ? { style: 'grad', scale: 1, colors: GOLD } : l.kind === 'head' ? { style: 'grad', colors: GOLD } : { style: 'outline', color: '#f4eeff' };
-        drawText(pix, l.text, W >> 1, Math.round(y), { align: 'center', outlineColor: INK, ...o });
-      }
-      y += h;
+    const ui = this.gfx.ui, c = ui.get(), o = this._cutsceneLook();
+    if (c) {
+      ui.used = true;
+      this.creditsZ = creditsScale(c, this.credits, o.W, o.s);
+      drawCredits(c, this.credits, this.creditsT, o);
     }
-    pix.rect(0, 0, W, bar, '#000000'); pix.rect(0, H - bar, W, bar, '#000000');                 // (letterbox bars, like the intro's: the lines scroll out of nothing)
-    if (this.creditsT > 2 && Math.floor(this.t * 2) % 2 === 0) drawText(pix, `${confirmName(this.game.input)}: SKIP`, W - 6, H - 17, { style: 'outline', align: 'right', color: '#c8bce8', outlineColor: INK });
-    if (y < bar + 6 || (this.creditsT > 2 && (snap.confirm || snap.jump))) this._startEndResults();
+    if (creditsRoll(this.credits, this.creditsT, this.creditsZ || 1).done || (this.creditsT > 2 && (snap.confirm || snap.jump))) this._startEndResults();
+  }
+
+  /** what the words of a cutscene need to know: the picture's width, how big to draw, the key that skips (none on a touch screen: a tap does) */
+  _cutsceneLook() {
+    const input = this.game.input;
+    return { W: this.gfx.ui.W, s: uiScale(this.gfx.frameCss().unit), key: input.touch || input.lastDevice === 'touch' ? null : confirmName(input) };
   }
 
   _startEndResults() {
@@ -1004,17 +1001,10 @@ class App {
   }
 
   _drawIntro() {
-    const pix = this.gfx.hud, W = pix.w, H = pix.h;
-    // letterbox bars like a PS1 cutscene, with the captions living inside the bottom bar
-    const bar = Math.min(30, Math.round(this.introT * 40));
-    pix.rect(0, 0, W, bar, '#000000'); pix.rect(0, H - bar, W, bar, '#000000');
-    const t = this.introT;
-    const y0 = H - 28;
-    if (t > 0.8 && t < 4.6) drawText(pix, 'GLOAMING VALE', W >> 1, y0 + 5, { style: 'grad', scale: 2, align: 'center', colors: GOLD, outlineColor: INK });
-    else if (t >= 4.6 && t < 8.6) drawText(pix, 'THE SNUFFERS HAVE STOLEN THE SUNRISE', W >> 1, y0 + 10, { style: 'outline', align: 'center', color: '#f4eeff', outlineColor: INK });
-    else if (t >= 8.6 && t < 12.6) drawText(pix, 'RELIGHT THE FIVE BEACON LANTERNS', W >> 1, y0 + 10, { style: 'outline', align: 'center', color: '#ffe27a', outlineColor: INK });
-    else if (t >= 12.6) drawText(pix, 'FOLLOW THE BEAMS OF LIGHT', W >> 1, y0 + 10, { style: 'outline', align: 'center', color: '#f4eeff', outlineColor: INK });
-    if (t > 1.5) drawText(pix, `${this.game.input.lastDevice === 'touch' ? 'TAP' : this.game.input.lastDevice === 'pad' ? 'PRESS A' : 'PRESS ENTER'} TO SKIP`, W - 6, 5, { style: 'outline', align: 'right', color: '#c8bce8', outlineColor: INK });
+    const ui = this.gfx.ui, c = ui.get();
+    if (!c) return;
+    ui.used = true;
+    drawIntro(c, this.introT, this._cutsceneLook());
   }
 
   _drawResults() {

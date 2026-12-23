@@ -1,4 +1,4 @@
-// The title screen and the dusk of the first start in the running game: what is drawn, and what a key, a click and a tap do there.
+// The title screen in the running game, the captions of the intro after it and the credits: what is drawn, and what a key and a click do there.
 //   node tools/title-test.mjs      (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file)
 import { chromium, failOnPageError } from './lib/browser.mjs';
 
@@ -66,7 +66,31 @@ const keys = async () => {
   check('Enter plays, wherever the mouse happens to rest', s === 'intro', s);
   await ctx.close();
 };
-await Promise.all([looks(), clicks(), keys()]);
+const cutscenes = async () => {
+  const { ctx, page, state } = await open();
+  /** the scene stepped to `t` on its clock: the state, the words, whether the retro overlay is empty, and how black the picture's top and foot are (0..1) */
+  const at = (clock, t) => page.evaluate(([k, t]) => { let n = 0; while (__app[k] < t && n++ < 1500 && ['intro', 'credits'].includes(__app.state)) __frame(1); const W = __app.gfx.ui.W; return { state: __app.state, words: [...new Set(window.__words)], hud: __app.gfx.hud.data.some((v) => v), bars: Math.min(__solid(0, 0, W * 0.6, 60), __solid(0, 690, W, 30)), middle: __solid(0, 300, 60, 100) }; }, [clock, t]);
+  await page.evaluate(() => __app.startIntro());
+  const says = [[2.4, 'GLOAMING VALE'], [6.4, 'THE SNUFFERS HAVE STOLEN THE SUNRISE'], [10.4, 'RELIGHT THE FIVE BEACON LANTERNS'], [14, 'FOLLOW THE BEAMS OF LIGHT']], got = [];
+  for (const [t] of says) got.push(await at('introT', t));
+  check('the intro says its four captions one after another, one at a time, and how to skip it', got.every((g, i) => g.state === 'intro' && g.words.filter((w) => says.some(([, s]) => s === w)).join() === says[i][1] && g.words.includes('SKIP') && g.words.includes('ENTER')), got.map((g) => g.words));
+  check('... between two black bars, the picture clear of them, and nothing on the retro overlay', got.every((g) => g.bars === 1 && g.middle === 0 && !g.hud), got.map((g) => [g.bars, g.middle, g.hud]));
+  await page.keyboard.press('Enter');
+  const s = await state();
+  check('Enter skips it', s === 'play', s);
+  await page.evaluate(() => __app._startCredits());
+  const a = await at('creditsT', 6), b = await at('creditsT', 25);
+  check('the credits climb: the title and the story first, the thanks at the end', a.words.includes('THE LANTERN KEEPERS') && !a.words.includes('THANK YOU FOR PLAYING') && b.words.includes('THANK YOU FOR PLAYING') && !b.words.includes('THE LANTERN KEEPERS') && a.words.includes('SKIP'), [a.words, b.words]);
+  check('... between the same bars, and nothing on the retro overlay', [a, b].every((g) => g.bars === 1 && !g.hud));
+  const e = await at('creditsT', 40);
+  check('... and go on to the results by themselves', e.state === 'endresults', e.state);
+  await page.evaluate(() => { __app._startCredits(); __frame(75); });
+  await page.keyboard.press('Enter');
+  const k = await state();
+  check('... or at a press of Enter', k === 'endresults', k);
+  await ctx.close();
+};
+await Promise.all([looks(), clicks(), keys(), cutscenes()]);
 await browser.close();
 console.log(failed ? `\n${failed} FAILED` : '\nall title checks passed');
 process.exit(failed || process.exitCode ? 1 : 0);

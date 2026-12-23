@@ -8,11 +8,10 @@ import { makeWalkmap } from './walkmap.mjs';
 import { COURT, DAIS_TOP, PILLARS, DOOR } from '../src/game/guardian/level.js';
 import { GUARDIAN as G } from '../src/game/guardian/brain.js';
 import { duel, policy, HERO, courtGround } from './lib/duel.mjs';
-import { SPEECH, creditsLines, lineHeight } from '../src/game/ending.js';
+import { SPEECH, creditsLines, creditsRoll } from '../src/game/ending.js';
 import { allRestored, loadProgress } from '../src/game/progress.js';
 import { DOORS } from '../src/game/home/level.js';
 import { SLOPE_WALK } from '../src/game/collision.js';
-import { measureText } from '../src/engine/textures/font.js';
 
 let failed = 0;
 const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, detail || ''); };
@@ -137,9 +136,14 @@ const play = (opts = {}, d = {}) => duel({ court: COURT, pillars: PILLARS, pol: 
   const fresh = loadProgress();
   check('a new hero\'s progress has the gate shut and the Guardian not free (and keeps the old fields)', fresh.home.gate === false && fresh.guardian.freed === false && Array.isArray(fresh.home.secrets) && typeof fresh.realms === 'object');
   check('the Guardian speaks in four pages that fit the dialogue box (under 190 letters), in capitals', SPEECH.length === 4 && SPEECH.every((p) => p.length < 190 && p === p.toUpperCase()), `(${SPEECH.map((p) => p.length).join('/')} letters)`);
-  const lines = creditsLines(DOORS.filter((d) => d.target).map((d) => d.name).concat(['THE GUARDIAN\'S COURT'])), total = lines.reduce((n, l) => n + lineHeight(l), 0);
-  const widest = Math.max(...lines.filter((l) => l.text).map((l) => measureText(l.text, l.kind === 'title' ? { style: 'grad', scale: 1 } : { style: 'outline' }).w));
-  check('the credits are capitals and punctuation the font has, every line fits the 320 px of the narrowest screen, the scroll is a minute at most (21 px/s)', lines.every((l) => /^[A-Z0-9 .,'!:?-]*$/.test(l.text)) && widest <= 316 && (total + 240) / 21 < 60, `(${lines.length} lines, the widest ${widest} px, ${((total + 240) / 21).toFixed(0)} s)`);
+  const lines = creditsLines(DOORS.filter((d) => d.target).map((d) => d.name).concat(['THE GUARDIAN\'S COURT']));
+  check('the credits are in capitals, no line longer than 44 letters (they must be readable on a phone)', lines.every((l) => /^[A-Z0-9 .,'!:?-]*$/.test(l.text) && l.text.length <= 44), `(${lines.length} lines, the longest ${Math.max(...lines.map((l) => l.text.length))} letters)`);
+  // the roll: from under the picture to the last line in the middle, there it waits, then it fades; the same story however big it is drawn
+  check('... they are over in a minute at most, every line crosses the picture, the last stops in the middle, waits two seconds and fades', [0.8, 1, 1.3, 1.8].every((z) => {
+    const at = (t) => creditsRoll(lines, t, z), end = at(0).seconds, last = (t) => at(t).lines.at(-1).y;
+    return end < 60 && at(0).lines.every((l) => l.y > 720) && at(end).lines[0].y < 0 && Math.abs(last(end) - 376) < 1e-6 && Math.abs(last(end - 2.6) - 376) < 1e-6 && last(end - 5) > 400 && at(end - 1).out === 1 && at(end - 0.3).out < 0.6 && !at(end - 0.1).done && at(end).done;
+  }), `(${creditsRoll(lines, 0).seconds.toFixed(0)} s)`);
+  check('... and no two lines run into each other', lines.every((l, i) => i === 0 || creditsRoll(lines, 0).lines[i].y - creditsRoll(lines, 0).lines[i - 1].y >= 28));
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall Guardian checks passed');
