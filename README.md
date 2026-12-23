@@ -616,6 +616,7 @@ src/game/
   systems/           gems, Sparx, beacons, enemies (the three Snuffers' own melee code, and the loop that steps the others' brains), foefx (how they look and sound), trials (the seal over a lantern, the HUD's line, the lessons) and trialview (what each kind of trial looks and sounds like), critters, NPC, objects, ambience, portals (the doors and the ring above the Great Beacon: pop-up, trigger, the ride up the beam), boss (the Guardian in the game)
   app.js hud.js menu.js cinematics.js   title → intro → play → finale → results, HUD, menus (finger-sized rows on touch), options, the travel menu's pages and warp
   titlescreen.js logo.js loadscreen.js   the title and the dusk of the first start, the logo as vector strokes, the 3D loading screen between worlds
+  captions.js        the words of the cutscenes: the letterbox, the intro's captions, the credits
   travel.js          the places of the TRAVEL menu (113, in the seven worlds; each world has a group for its trials): name, spot, facing, floor, `opens` for a place beyond a realm's gate
   debug.js debuginfo.js   debug mode: the readout / crosshair / collider wireframes, and the pure functions behind the readout
 tools/               QA + dev tooling (see below)
@@ -692,7 +693,7 @@ node tools/music-sheet.mjs <id>   # a song read back without listening: its scor
 node tools/voice-sheet.mjs    # the sample bank measured: every voice at a few pitches (the pitch it really has, level, brightness, ring, cost), `--png dir` a spectrogram of each
 node tools/music-test.mjs     # the songs in the running game (needs the dev server): each world's song made behind its loading bar and playing, kept and freed as designed, the ambience following the score, a hop within a world leaving the music alone
 node tools/opening-test.mjs  # the title's opening: the hero's flight (over the ground, glider speed, lands facing the camera), the camera (never in a solid, keeps him in frame), what comes up when, the title's layout in every window, the dusk's five lanterns
-node tools/title-test.mjs    # the running title in a browser: the logo, the prompts and the saved progress, Esc and a click open the menu, Enter and a click on PLAY start the game
+node tools/title-test.mjs    # the running title in a browser: the logo, the prompts and the saved progress, Esc and a click open the menu, Enter and a click on PLAY start the game; the intro's captions and the credits, and skipping them
 node tools/foe-body-test.mjs  # every living Snuffer is a body: the hero cannot walk through one (needs the dev server), and a ram and a breath still reach it
 node tools/audio-smoke.mjs    # the WebAudio wrapper in headless Chromium: every public method, the lazy sounds, the songs (made on demand, the dawn after the dusk and in step with it, freed two worlds on, nothing left running), the crossfade, the muffle
 node tools/build-single.mjs   # esbuild -> one HTML file

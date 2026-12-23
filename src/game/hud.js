@@ -1,5 +1,5 @@
 // THE HUD: what plays over the game, drawn on the UI layer (engine/uilayer.js) at the window's own resolution, in a layout space 720 dp high: translucent glass panels, thin light borders, slim pill
-// gauges, a clean sans type. (The intro's captions and the credits are the retro pixel HUD still: engine/textures/font.js.) The gems and Sparx's health are not here while playing: they are on the
+// gauges, a clean sans type. (The title, the loading screens, the captions and the credits have the same look: titlescreen.js, loadscreen.js, captions.js.) The gems and Sparx's health are not here while playing: they are on the
 // pause screen's card (and the gems pop up in 3D when picked up: gemcounter.js); what stays is what the hero is doing now - the realm's task, the trial, the tide, the Guardian - and the words the game says.
 import { generateUI } from '../engine/textures/ui.js';
 import { tideDir } from './realm/tide.js';
