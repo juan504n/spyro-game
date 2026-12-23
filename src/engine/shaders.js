@@ -231,7 +231,7 @@ void main() {
     c *= mix(vec3(1.0), mask, uCRT * 0.6);
     c = min(c * (1.0 + 0.10 * uCRT), vec3(1.0));
   }
-  if (uUiOn > 0.5) { vec4 u = texture2D(uUi, uv); c = mix(c, u.rgb, u.a); }
+  if (uUiOn > 0.5) { vec4 u = texture2D(uUi, uv); c = c * (1.0 - u.a) + u.rgb; }          // (premultiplied: uilayer.js)
   gl_FragColor = vec4(c, 1.0);
 }
 `;

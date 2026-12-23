@@ -2,11 +2,11 @@
 // A living Snuffer is a body (round thirty-seven): the hero cannot stand inside one, whatever its kind (the Smokecaller in its hood and robe, the Fusepup, the Slinger ... used to be walked through like air),
 // and nothing else about the fight changed: a ram and a breath still reach it from where the body stops him, he can jump over it, and he is not stopped by one that is dead, asleep underground or high up.
 //   node tools/foe-body-test.mjs        (needs the dev server on :5173, GV_URL=http://127.0.0.1:PORT/ tests another)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 const BASE = process.env.GV_URL || 'http://127.0.0.1:5173/';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 200), (e.stack || '').split('\n').slice(1, 4).join(' | ')));
+failOnPageError(page);
 let failed = 0;
 const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, detail === undefined ? '' : detail); };
 await page.goto(BASE + '?world=guardian&skip=1&preserve=1');

@@ -6,7 +6,7 @@
 // Esc and the keyboard reach every page, and a mouse click on a row does not capture the mouse.
 //   node tools/menu-test.mjs             (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file;
 //                                         GV_SHOTS=/some/dir also saves screenshots)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -31,7 +31,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS'
 async function open(url, vp, insets = null) {
   const ctx = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+  failOnPageError(page);
   const cdp = await ctx.newCDPSession(page);
   // the platform's safe area (a notch, an app's header drawn over the page): what env(safe-area-inset-*) says in the page; it can change while the page is open
   const setInsets = (i) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0, ...i } });
@@ -278,10 +278,12 @@ if (!only || only === 'portrait') {
 if (!only || only === 'safe') {
   /** how many pixels of the HUD (the title's logo and texts, the gem counter ...) lie under the button */
   const hudUnder = (page) => page.evaluate(() => {
-    const app = __app, hud = app.gfx.hud, r = __game.input.menuBtn.getBoundingClientRect();
+    const app = __app, hud = app.gfx.hud, r = __game.input.menuBtn.getBoundingClientRect(), art = app.art, ring = art && art.ring;
+    if (ring) { art.ring = { ...ring, data: new Uint8ClampedArray(ring.data.length) }; __frame(1, 0); }          // (the chrome ring of the logo is as wide as the screen and goes behind the button on purpose: the letters do not)
     const [x0, y0] = app.menu._toInternal(r.left, r.top), [x1, y1] = app.menu._toInternal(r.right, r.bottom);
     let n = 0;
     for (let y = Math.max(0, Math.floor(y0)); y < Math.min(hud.h, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(hud.w, Math.ceil(x1)); x++) if (hud.data[(y * hud.w + x) * 4 + 3]) n++;
+    if (ring) { art.ring = ring; __frame(1, 0); }
     return n;
   });
 
@@ -321,7 +323,7 @@ if (!only || only === 'safe') {
   {
     const ctx = await browser.newContext({ viewport: { width: 430, height: 866 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
-    page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+    failOnPageError(page);
     const cdp = await ctx.newCDPSession(page);
     const set = (top) => cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom: 34, left: 0, right: 0 } });
     await set(0);
@@ -367,7 +369,7 @@ if (!only || only === 'safe') {
 async function openDesktop(url) {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+  failOnPageError(page);
   await page.goto(base + url);
   await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
   await page.waitForTimeout(1500);
@@ -444,6 +446,7 @@ if (!only || only === 'desktop') {
   await page.evaluate(() => __frame(30));
   check('desktop: Esc again closes it and the title waits for a start (the closing does not start it)', s1 === 'title' && (await page.evaluate(() => __app.state)) === 'title');
   // (round thirty-four: a press while Spyro is still flying in skips to the end of the opening; the next one starts the game)
+  await page.evaluate(() => { __app.openT = 3; __frame(2); });                  // (on a slow machine the opening is over by now: wind it back to the middle of the flight)
   await page.keyboard.down('Enter'); await page.evaluate(() => __frame(2)); await page.keyboard.up('Enter'); await page.evaluate(() => __frame(30));
   const sk = await page.evaluate(() => ({ state: __app.state, t: __app.openT }));
   check('desktop: Enter during the opening skips to its end (press start), it does not start the game', sk.state === 'title' && sk.t >= 8.8, `(${sk.state}, ${sk.t.toFixed(1)} s in)`);
@@ -456,7 +459,7 @@ if (!only || only === 'desktop') {
 if (!only || only === 'late') {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2 });         // (no touch support reported)
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+  failOnPageError(page);
   await page.goto(base + '?preserve=1');
   await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
   await page.waitForTimeout(1500);
@@ -473,7 +476,7 @@ if (!only || only === 'late') {
   // the same upright: the picture is centred until the first touch, then it moves up to the top and the button goes under it
   const ctx = await browser.newContext({ viewport: { width: 430, height: 866 }, deviceScaleFactor: 2 });         // (no touch support reported)
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+  failOnPageError(page);
   await page.goto(base + '?preserve=1');
   await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
   await page.waitForTimeout(1500);

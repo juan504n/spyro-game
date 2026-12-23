@@ -18,6 +18,8 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const rnd = (a, b) => a + (b - a) * Math.random();
+/** how many of something that comes `perSec` times a second come in a frame of dt seconds (the same shower at 30, 60 and 144 frames a second) */
+const some = (perSec, dt) => Math.floor(perSec * dt + Math.random());
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 
 /** the pieces the HUD's boss bar asks the system for */
@@ -163,7 +165,7 @@ export class BossSystem {
           if (e.lit > this.shownLit) { this.shownLit = e.lit; hud.banner('THE FISTS RETURN', e.phase === 1 ? 'AND THE RUNE BOLTS' : e.phase === 2 ? 'AND CIRCLES OF GLOOM' : '', 3.2); }
           else if (e.lit === 0) once('dodge', 'KEEP MOVING! THE CIRCLE ON THE FLOOR IS WHERE THE FIST FALLS', 6.5);
           for (const h of (A.helpers && A.helpers[e.phase]) || []) {
-            const en = g.enemies && g.enemies.add({ x: h.x, z: h.z, y: h.y, variant: h.variant, wild: true });
+            const en = g.enemies && g.enemies.add({ x: h.x, z: h.z, y: h.y, variant: h.variant, wild: true, noGems: true });
             if (en) { this.helpers.push(en); fx.puff(h.x, h.y + 0.8, h.z, 1.3); }
           }
           break;
@@ -172,9 +174,7 @@ export class BossSystem {
         case 'slam-lock': sfx('guardian_warn', { vol: 0.8, pitch: e.fist ? 1.1 : 1 }); break;
         case 'slam': this._slam(e); break;
         case 'hit': {
-          this.hitsTaken++;
-          g.note(`HIT BY THE GUARDIAN (${e.what.toUpperCase()})`);
-          g.playerHurt(e.fx, e.fz);
+          if (g.playerHurt(e.fx, e.fz)) { this.hitsTaken++; g.note(`HIT BY THE GUARDIAN (${e.what.toUpperCase()})`); }          // (a blow that finds him blinking, or already down, is not a hit)
           break;
         }
         case 'crack': {
@@ -353,11 +353,11 @@ export class BossSystem {
       h.visible = true;
     }
     // while the flame is on a lantern: embers fly off it
-    if (B.mode === 'stoop' && B.touching) { const L = B.lanternPos(B.lit); for (let i = 0; i < 2; i++) fx.spawn({ pool: 'add', sprite: 'spark_small', x: L.x + rnd(-0.4, 0.4), y: L.y + rnd(0, 0.8), z: L.z + rnd(-0.4, 0.4), vx: rnd(-1, 1), vy: rnd(1.5, 3.5), vz: rnd(-1, 1), life: rnd(0.4, 0.8), size: [0.4, 0.08], c0: [1, 0.9, 0.5, 1], c1: [1, 0.5, 0.1, 0] }); }
+    if (B.mode === 'stoop' && B.touching) { const L = B.lanternPos(B.lit); for (let i = some(120, dt); i > 0; i--) fx.spawn({ pool: 'add', sprite: 'spark_small', x: L.x + rnd(-0.4, 0.4), y: L.y + rnd(0, 0.8), z: L.z + rnd(-0.4, 0.4), vx: rnd(-1, 1), vy: rnd(1.5, 3.5), vz: rnd(-1, 1), life: rnd(0.4, 0.8), size: [0.4, 0.08], c0: [1, 0.9, 0.5, 1], c1: [1, 0.5, 0.1, 0] }); }
     // the visor charges: a point of light in front of his face grows
     const vh = this.visorHalo, v0 = { x: A.x + Math.sin(this.look) * 2.0, y: A.daisY + 1.1 + 12.45, z: A.z + Math.cos(this.look) * 2.0 };
     vh.x = v0.x; vh.y = v0.y; vh.z = v0.z; vh.size = 2 + 5 * charge; vh.alpha = charge * (0.5 + 0.3 * Math.sin(time * 30)); vh.visible = charge > 0.02;
-    if (charge > 0.05) fx.spawn({ pool: 'add', sprite: 'spark_small', x: v0.x + rnd(-2.5, 2.5), y: v0.y + rnd(-2, 2), z: v0.z + rnd(1, 3), life: 0.3, size: [0.35, 0.05], c0: [...VIOLET, 1], c1: [...VIOLET, 0], vx: -Math.sin(this.look) * 4, vy: 0, vz: -Math.cos(this.look) * 4 });
+    if (charge > 0.05) for (let i = some(60, dt); i > 0; i--) fx.spawn({ pool: 'add', sprite: 'spark_small', x: v0.x + rnd(-2.5, 2.5), y: v0.y + rnd(-2, 2), z: v0.z + rnd(1, 3), life: 0.3, size: [0.35, 0.05], c0: [...VIOLET, 1], c1: [...VIOLET, 0], vx: -Math.sin(this.look) * 4, vy: 0, vz: -Math.cos(this.look) * 4 });
 
     // ---- the fists ----------------------------------------------------------------------------------------------------------
     for (const F of this.fists) {
@@ -411,7 +411,7 @@ export class BossSystem {
       d.x = w.x; d.z = w.z; d.r = w.r / RING_K; d.color = lerp3([1, 0.93, 0.75], [1, 0.6, 0.35], k); d.alpha = 1.0 * Math.pow(1 - k, 0.5); d.visible = true;
       // a low ring of dust and sparks at the wavefront
       const n = Math.min(26, 8 + Math.round(w.r * 1.2));
-      if (((this.game.frames + i) & 1) === 0) for (let j = 0; j < n; j++) { const a = Math.random() * 6.283, x = w.x + Math.cos(a) * w.r, z = w.z + Math.sin(a) * w.r; fx.spawn({ pool: 'add', sprite: 'spark_small', x, y: this.floorAt(x, z) + 0.2, z, vy: rnd(0.6, 1.8), life: 0.28, size: [0.5, 0.1], c0: [...lerp3([1, 0.9, 1], VIOLET, k), 0.9], c1: [...VIOLET, 0] }); }
+      for (let j = some(n * 30, dt); j > 0; j--) { const a = Math.random() * 6.283, x = w.x + Math.cos(a) * w.r, z = w.z + Math.sin(a) * w.r; fx.spawn({ pool: 'add', sprite: 'spark_small', x, y: this.floorAt(x, z) + 0.2, z, vy: rnd(0.6, 1.8), life: 0.28, size: [0.5, 0.1], c0: [...lerp3([1, 0.9, 1], VIOLET, k), 0.9], c1: [...VIOLET, 0] }); }
     }
 
     // ---- the bolts ----------------------------------------------------------------------------------------------------------------
@@ -419,8 +419,8 @@ export class BossSystem {
       const h = this.bolts[i], b = B.bolts[i];
       if (!b) { h.alpha = 0; continue; }
       h.x = b.x; h.y = b.y; h.z = b.z; h.size = 2.2 + 0.4 * Math.sin(time * 40 + i); h.alpha = 0.95; h.color = [0.85, 0.7, 1]; h.visible = true;
-      fx.spawn({ pool: 'add', sprite: 'glow_small', x: b.x - b.vx * 0.03, y: b.y + rnd(-0.15, 0.15), z: b.z - b.vz * 0.03, life: 0.4, size: [1.0, 0.1], c0: [...VIOLET, 0.9], c1: [0.4, 0.2, 1, 0] });
-      if (Math.random() < 0.5) fx.spawn({ pool: 'add', sprite: 'spark_small', x: b.x, y: b.y, z: b.z, vx: rnd(-1, 1), vy: rnd(-1, 1.5), vz: rnd(-1, 1), life: 0.4, size: [0.35, 0.05], c0: [1, 1, 1, 1], c1: [...VIOLET, 0] });
+      for (let j = some(60, dt); j > 0; j--) fx.spawn({ pool: 'add', sprite: 'glow_small', x: b.x - b.vx * 0.03, y: b.y + rnd(-0.15, 0.15), z: b.z - b.vz * 0.03, life: 0.4, size: [1.0, 0.1], c0: [...VIOLET, 0.9], c1: [0.4, 0.2, 1, 0] });
+      if (Math.random() < dt * 30) fx.spawn({ pool: 'add', sprite: 'spark_small', x: b.x, y: b.y, z: b.z, vx: rnd(-1, 1), vy: rnd(-1, 1.5), vz: rnd(-1, 1), life: 0.4, size: [0.35, 0.05], c0: [1, 1, 1, 1], c1: [...VIOLET, 0] });
     }
 
     // ---- the circles of gloom: a dark stain with a magenta ring that goes red, and gains a second ring, as it is about to burst ---------------------------------------------------------

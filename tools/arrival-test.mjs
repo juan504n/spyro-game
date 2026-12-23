@@ -5,7 +5,7 @@
 // Round twenty-five's lesson: Dawnhaven's arrival for Tideglass Reach had no height, so the game put the hero on the bed of the lake and he drowned there for ever; every test of the arrival compared where
 // he stood on the map. The doors are asked in tools/portal-test.mjs and tools/realm-test.mjs (tools/lib/homecoming.mjs); the other ways are asked here.
 //   node tools/arrival-test.mjs [world ...]     (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=http://127.0.0.1:PORT/ tests another server, e.g. a scratch checkout's)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import { standing, standOk } from './lib/standing.mjs';
 
 const BASE = process.env.GV_URL || 'http://127.0.0.1:5173/';

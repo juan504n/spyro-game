@@ -2,6 +2,17 @@
 
 export const OBJECTIVE_KINDS = ['chase', 'duel', 'storm', 'herd'];
 
+/** what a task pays on the way (it is in the realm's count: realm/populate.js). A chase: the purse its catches are paid from (the k-th catch: the first 2 + k of it); a duel: what the fallen Colossus leaves. */
+export const CHASE_PURSE = [2, 2, 1, 1, 5];
+export const DUEL_PURSE = [10, 10, 5, 5, 5, 2, 2, 2];
+
+/** every gem the task of a realm pays, by value: [] for one that pays nothing */
+export function objectiveGems(o) {
+  if (o && o.kind === 'chase') return (o.catches || []).flatMap((_, i) => CHASE_PURSE.slice(0, 3 + i));
+  if (o && o.kind === 'duel') return [...DUEL_PURSE];
+  return [];
+}
+
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isXZ = (p) => Array.isArray(p) && p.length === 2 && p.every(isNum);
 const isXYZ = (p) => Array.isArray(p) && p.length === 3 && p.every(isNum);

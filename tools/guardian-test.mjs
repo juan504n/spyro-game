@@ -3,7 +3,7 @@
 // by the player of tools/lib/duel.mjs, the ending plays (the speech, the credits, the results), the way home is walked, Dawnhaven says the Guardian is free and its beam is gold, and the Court visited again is
 // quiet. Between the steps the app's clock is run forward in 1/30 s steps so waiting does not take real time.
 //   node tools/guardian-test.mjs        (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=http://127.0.0.1:PORT/ tests another server)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installDriver } from './lib/boss-driver.mjs';

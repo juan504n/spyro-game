@@ -5,6 +5,7 @@
 // Pose contract (all optional): { speed (it drifts), gather 0..1, blow 0/1, stun, alert, hurt 0..1, dead 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, bar, triF, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const AIR = [0.86, 0.94, 1.0], AIR_HI = [1.0, 1.0, 1.0], AIR_LO = [0.5, 0.68, 0.9], DEEP = [0.34, 0.5, 0.82], EYE = [0.2, 0.28, 0.6], GLOW = [1.0, 0.98, 0.8], MOUTH = [0.16, 0.2, 0.44];
 
@@ -91,10 +92,10 @@ export function createGalespirit(assets, opts) {
     S.blow = damp(S.blow, clamp(pose.blow || 0), 18, dt);
     S.stun = damp(S.stun, clamp(pose.stun || 0), 10, dt);
     S.hurt = damp(S.hurt, clamp(pose.hurt || 0), 30, dt);
-    const t = S.time, spin = 2.2 + 5 * S.gather + 3 * S.move;
+    const t = S.time, spin = phaseOf(S, 'spin', t, 2.2 + 5 * S.gather + 3 * S.move);
     // the rings turn at their own speeds (the lower, the quicker), fanning out when it blows
-    rings.forEach((r, i) => { r.rotation.y = t * spin * (1 + i * 0.35); r.scale.setScalar(1 + 0.25 * S.blow * (1 - i * 0.12)); r.rotation.z = Math.sin(t * 1.9 + i) * 0.06; });
-    streaks.forEach((s, k) => { s.rotation.y = -t * spin * 0.8 + k * 2.1; });
+    rings.forEach((r, i) => { r.rotation.y = spin * (1 + i * 0.35); r.scale.setScalar(1 + 0.25 * S.blow * (1 - i * 0.12)); r.rotation.z = Math.sin(t * 1.9 + i) * 0.06; });
+    streaks.forEach((s, k) => { s.rotation.y = -spin * 0.8 + k * 2.1; });
     whirl.rotation.x = 0.35 * S.gather - 0.3 * S.blow;                                 // (leans in as it gathers, snaps back on the blow)
     whirl.position.y = Math.sin(t * 2.4) * 0.1;
     head.position.y = 0.32 + Math.sin(t * 2.4) * 0.1;

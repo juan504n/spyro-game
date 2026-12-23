@@ -1,6 +1,6 @@
 // Smoke-tests a built single-file HTML: boots it from file://, reports console errors, saves one internal-res frame.
 //   node tools/smoke-single.mjs docs/index.html [out.png] [--q "?skip=1"]
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 import { writePNG, upscale } from './png.mjs';
 

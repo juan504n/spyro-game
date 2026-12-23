@@ -10,6 +10,7 @@ import { Collision } from '../collision.js';
 import { WATER_LEVEL } from '../level.js';
 import { ENEMY_DROPS } from '../economy.js';
 import { sum } from './helpers.js';
+import { objectiveGems } from '../objectives/problems.js';
 import { buildTrial, footprint, lookOf } from '../trials/place.js';
 
 /** Gameplay lists whose records get a `src` (the step that made them) for the debug readout. */
@@ -112,6 +113,7 @@ export function gemsStage(ctx) {
   for (const c of gp.chests) dyn += sum(c.gems);
   for (const w of gp.walls) dyn += sum(w.gems);
   for (const t of gp.trials) dyn += sum(t.gems || []);                       // (what a solved trial pays at its lantern: systems/trials.js)
+  dyn += sum(objectiveGems(gp.objective));                                   // (what the realm's own task pays on the way: objectives/)
   const fixed = dyn + sum(gp.gems.map((g) => g.value));
   const target = Math.max(brief.gems.min, Math.ceil(fixed / 50) * 50);
   let need = target - fixed, guard = 0;

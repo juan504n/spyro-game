@@ -5,7 +5,7 @@
 //   idle -> alert -> advance (turn to the hero, walk) -> raise (1.1 s) -> bash -> open (0.9 s: the shield is down) -> advance ...
 import { hyp, bearing, turnTo, wrap, clamp, loiter, startAlert, stepAlert, goHome } from './core.js';
 
-export const WARD = { alert: 0.5, walk: 3.6, turn: 1.3, turnRaise: 0.6, near: 2.6, raise: 1.1, reach: 2.7, arc: 1.05, open: 0.9, front: 1.13 };
+export const WARD = { alert: 0.5, walk: 3.6, turn: 1.3, turnRaise: 0.6, near: 2.6, raise: 1.1, reach: 2.7, tall: 2.6, arc: 1.05, open: 0.9, front: 1.13 };
 
 export const ward = {
   front: WARD.front,                                                                     // (the half angle of its shield: what sideOf calls 'front')
@@ -36,7 +36,7 @@ export const ward = {
         e.yaw = turnTo(e.yaw, to, W.turnRaise, dt);
         if (e.st >= W.raise) {
           ctx.emit('bash', { x: e.x + Math.sin(e.yaw) * 1.5, y: e.y, z: e.z + Math.cos(e.yaw) * 1.5, by: e });
-          if (!hero.dead && dp < W.reach + hero.r && Math.abs(wrap(to - e.yaw)) < W.arc) ctx.emit('hurt', { x: e.x, z: e.z, by: e });
+          if (!hero.dead && dp < W.reach + hero.r && Math.abs(hero.y - e.y) < W.tall && Math.abs(wrap(to - e.yaw)) < W.arc) ctx.emit('hurt', { x: e.x, z: e.z, by: e });
           e.state = 'open'; e.st = 0;
         }
         break;

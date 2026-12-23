@@ -19,6 +19,7 @@ export class UiLayer {
     this.tex.colorSpace = THREE.NoColorSpace;
     this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter;
     this.tex.generateMipmaps = false;
+    this.tex.premultiplyAlpha = true;         // (as the canvas holds it: scaled up from straight colours, every edge would blend with the black of what is not drawn, and the letters wore a dark fringe)
     this.W = (UI_H * 4) / 3;           // the layout space's width in dp (the frame's aspect times 720)
     this.k = 1;                        // canvas pixels per dp
     this.drewLast = false;
@@ -40,6 +41,7 @@ export class UiLayer {
     this.tex.colorSpace = THREE.NoColorSpace;
     this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter;
     this.tex.generateMipmaps = false;
+    this.tex.premultiplyAlpha = true;         // (as the canvas holds it: scaled up from straight colours, every edge would blend with the black of what is not drawn, and the letters wore a dark fringe)
     this.ready = true;
     this.drewLast = true;
     this.onTexture?.(this.tex);

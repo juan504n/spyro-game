@@ -341,13 +341,14 @@ function sampleOf(st, p, e) {
  * plays in its RMS (both channels, dry) is `level` dBFS. How loud an instrument's samples are by themselves therefore never has to be tuned by
  * hand: a lead is about -17, a pad -22, a bass -21, an arpeggio -22, the whole rhythm section -27 (Vale's own tune sits at -17, -21, -21, -25).
  */
-function mixPart(st, p, index) {
+function* mixPart(st, p, index) {
   const events = partEvents(st, p, index);
   const staged = typeof p.level === 'number';
   const beforeL = staged ? Float32Array.from(st.L) : null;
   const beforeR = staged ? Float32Array.from(st.R) : null;
   for (const e of events) {
     const sample = sampleOf(st, p, e);
+    yield;                                                                                  // (an instrument's note is made: the page may have its turn)
     // a plucked bass is cut where its note ends (as Vale's is; `cut: false` lets a drum ring); everything else rings out
     const cut = p.type === 'bass' && !INSTRUMENTS[p.inst].sustained && p.cut !== false ? Math.round(e.len * SR * 1.05) : 0;
     place(st, sample, e.t, e.gain * e.vel, e.pan, cut);
@@ -393,9 +394,9 @@ export function songJobs(score, names, out, opts = {}) {
     st.comp = st.v.comp || score.comp;
     const add = (label, weight, run) => jobs.push({ name: `song:${score.id}:${name}:${label}`, weight, run });
     st.v.parts.forEach((p, i) => {
-      add(`${i}-${p.type}-${p.inst || 'kit'}`, PART_WEIGHT[p.type] ?? 1, () => {
+      add(`${i}-${p.type}-${p.inst || 'kit'}`, PART_WEIGHT[p.type] ?? 1, function* () {
         const before = opts.stats ? Float32Array.from(st.L) : null;
-        mixPart(st, p, i);
+        yield* mixPart(st, p, i);
         if (before) {
           for (let k = 0; k < N; k++) before[k] = st.L[k] - before[k];
           ((out.stats[`${score.id}:${name}`]) ??= {})[`${i}-${p.type}-${p.inst || 'kit'}`] = 20 * Math.log10(rmsOf(before) + 1e-9);

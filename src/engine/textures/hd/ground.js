@@ -116,11 +116,12 @@ export function drifts(n, { seed = 51, R, hollow = null, hollowAmount = 0.5, rip
   const RR = ramp(R);
   const cv = new Canvas(n);
   const big = fbm(n, seed + 1, 3, 3, 0.5), mid = fbm(n, seed + 2, 8, 3, 0.5), warpF = fbm(n, seed + 3, 4, 2);
+  const across = Math.round(ripples * 0.4);                                            // (whole waves both ways, or the tile does not meet itself: 0.4 of 9 is 3.6 waves, and the ice had a seam down every joint)
   const height = new Float32Array(n * n), hollowM = new Float32Array(n * n);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const k = y * n + x;
-      const ph = (x / n * 0.4 + y / n) * ripples + (warpF[k] - 0.5) * 3;
+      const ph = x / n * across + y / n * ripples + (warpF[k] - 0.5) * 3;
       height[k] = big[k] * 1.5 * broad + mid[k] * (0.55 + 0.6 * (1 - broad)) + Math.sin(ph * 2 * Math.PI) * 0.012 * rippleAmount * 4;
       hollowM[k] = smoothstep(0.5, 0.22, broad < 1 ? mix(mid[k], big[k], broad) : big[k]) * 0.8;
     }

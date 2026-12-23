@@ -7,7 +7,7 @@
 import { Objective } from './base.js';
 import { makeModel } from '../models/fallback.js';
 
-export const HERD = { fleeR: 10.5, calm: 16, vMin: 2.4, vMax: 7.6, penPull: 0.8, scale: 0.62, lookahead: 1.7, step: 0.75, wade: 0.5, hintR: 46, wander: 0.9, downhill: 0.4 };
+export const HERD = { fleeR: 10.5, calm: 16, vMin: 2.4, vMax: 7.6, penPull: 0.8, scale: 0.62, lookahead: 1.7, step: 0.75, wade: 0.5, hintR: 46, wander: 0.9, downhill: 0.4, cliff: 0.5, stuckT: 20, stuckR: 0.6 };
 
 const RING_K = 0.875;
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -25,7 +25,7 @@ export class Herd extends Objective {
       this.group.add(model.root);
       const lamp = g.fx.billboard({ pool: 'add', sprite: 'glow', size: 1.8, color: [1.0, 0.82, 0.45], alpha: 0.8 });
       const y = g.collision.heightAt(q[0], q[1]);
-      return { model, lamp, x: q[0], z: q[1], y, yaw: Math.random() * 6.28, vx: 0, vz: 0, hx: q[0], hz: q[1], penned: false, wa: Math.random() * 6.28, speed: 0, i };
+      return { model, lamp, x: q[0], z: q[1], y, yaw: Math.random() * 6.28, vx: 0, vz: 0, hx: q[0], hz: q[1], penned: false, ax: q[0], az: q[1], stuckT: 0, wa: Math.random() * 6.28, speed: 0, i };
     });
     this.ring = g.fx.decal({ pool: 'add', sprite: 'ring', x: this.pen[0], z: this.pen[1], r: this.penR / RING_K, color: [1.0, 0.82, 0.45], alpha: 0.5, lift: 0.14 });
     this.ring.y = g.collision.heightAt(this.pen[0], this.pen[1]) + 0.12;
@@ -40,7 +40,16 @@ export class Herd extends Objective {
     const g = this.game, gy = g.collision.heightAt(x, z);
     if (gy < (g.waterY ?? 0) - HERD.wade) return false;
     if (Math.abs(gy - c.y) > HERD.step) return false;
+    if (g.collision.normalAt(x, z)[1] < HERD.cliff) return false;                       // (the face of a cliff is no place to stand, though its foot be near enough)
     return !g.collision.blocking(x, gy + 0.45, z, 0.5);
+  }
+
+  /** a crab that is wedged is put back where the realm put it */
+  _rehome(c) {
+    const g = this.game, q = this.spec.crabs[c.i];
+    g.fx.puff(c.x, c.y + 0.6, c.z, 0.8);
+    c.x = c.hx = c.ax = q[0]; c.z = c.hz = c.az = q[1]; c.y = g.collision.heightAt(c.x, c.z); c.stuckT = 0;
+    g.fx.puff(c.x, c.y + 0.6, c.z, 0.8);
   }
 
   update(dt, game) {
@@ -89,6 +98,9 @@ export class Herd extends Objective {
         if (!moved && !c.penned) c.wa = want + Math.PI * (Math.random() < 0.5 ? 0.5 : -0.5);          // (cornered: it turns about)
       }
       c.speed = moved ? speed : 0;
+      // (wedged for good - a ledge with no heading it will take - it would leave the lighthouse dark for ever: it goes back to where it was found)
+      if (c.penned || moved && Math.hypot(c.x - c.ax, c.z - c.az) > H.stuckR) { c.ax = c.x; c.az = c.z; c.stuckT = 0; }
+      else if (!moved && speed > 0 && (c.stuckT += dt) > H.stuckT) this._rehome(c);
       c.y += (g.collision.heightAt(c.x, c.z) - c.y) * Math.min(1, dt * 14);
       if (!c.penned && dpen < this.penR) {
         c.penned = true;

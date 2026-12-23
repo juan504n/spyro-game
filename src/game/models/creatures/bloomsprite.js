@@ -4,6 +4,7 @@
 // Pose contract (all optional): { speed (how fast it flies), bloom 0..1 (petals open wide: it is being planted), hurt 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, triDouble, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const PINK = [1.0, 0.62, 0.8], PINK_HI = [1.0, 0.86, 0.94], PINK_LO = [0.82, 0.4, 0.64], CORE = [1.0, 0.96, 0.9], WING = [0.8, 0.94, 1.0], WING_RIM = [0.5, 0.78, 0.95];
 
@@ -51,8 +52,9 @@ export function createBloomsprite(assets, opts) {
     S.hurt = damp(S.hurt, clamp(pose.hurt || 0), 30, dt);
     const t = S.time;
     body.position.y = Math.sin(t * 3.3) * 0.08;
-    body.rotation.x = -0.25 * S.move;                                         // (leans into its flight)
-    petals.forEach((p, i) => { p.rotation.y = (i / 4) * TAU + t * (2.2 + 4 * S.move + 3 * S.bloom); p.rotation.z = lerp(0.3, -0.45, S.bloom) + Math.sin(t * 5 + i) * 0.06; p.scale.setScalar(1 + 0.6 * S.bloom); });
+    body.rotation.x = 0.25 * S.move;                                          // (leans into its flight)
+    const spin = phaseOf(S, 'spin', t, 2.2 + 4 * S.move + 3 * S.bloom);
+    petals.forEach((p, i) => { p.rotation.y = (i / 4) * TAU + spin; p.rotation.z = lerp(0.3, -0.45, S.bloom) + Math.sin(t * 5 + i) * 0.06; p.scale.setScalar(1 + 0.6 * S.bloom); });
     wings.forEach(({ w, s }) => { w.rotation.z = s * (0.5 + Math.sin(t * 30) * 0.55); });
     const l = 0.8 + 0.2 * Math.sin(t * 4) + 0.5 * S.bloom;
     G.uniforms.uColorMul.value.setRGB(l, l, l);

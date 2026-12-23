@@ -4,6 +4,7 @@
 // Pose contract (all optional): { speed, attack 0..1, shiver 0..1, dash 0|1, stun, alert, hurt 0..1, dead 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, bar, triF, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const BLUE = [0.56, 0.78, 0.96], BLUE_HI = [0.86, 0.96, 1.0], BLUE_LO = [0.3, 0.5, 0.8], ICE = [0.7, 0.94, 1.0], FROST = [0.92, 0.98, 1.0], BLACK = [0.04, 0.05, 0.12], GLINT = [0.9, 1.0, 1.0];
 
@@ -76,7 +77,7 @@ export function createShiverling(assets, opts) {
     S.stun = damp(S.stun, clamp(pose.stun || 0), 10, dt);
     S.hurt = damp(S.hurt, clamp(pose.hurt || 0), 30, dt);
     S.alert = damp(S.alert, clamp(pose.alert || 0), 14, dt);
-    const t = S.time, ph = t * 20 * (0.25 + S.move);
+    const t = S.time, ph = phaseOf(S, 'gait', t, 20 * (0.25 + S.move));
     // run: the legs scissor, the arms swing; the body leans in. The shiver: the whole imp shakes. The dash: out flat, arms back, legs trailing.
     const run = S.move * (1 - S.dash);
     lean.rotation.x = 0.35 * S.move + 1.0 * S.dash + 0.25 * S.stun * Math.sin(t * 9);

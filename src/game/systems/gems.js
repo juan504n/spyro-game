@@ -107,12 +107,14 @@ export class GemField {
 
   /** Physics gems flying out of a broken vase / defeated enemy. `values` = e.g. [1,1,2]. */
   burst(x, y, z, values, power = 1) {
+    const src = this._firm(x, z, y);
     for (const v of values) {
       const it = this._add(x, y, z, v, true);
       if (!it) continue;
       const a = Math.random() * Math.PI * 2, s = (2.5 + Math.random() * 3.5) * power;
       it.vx = Math.cos(a) * s; it.vz = Math.sin(a) * s; it.vy = (7 + Math.random() * 4) * power;
       it.delay = 0.45;
+      it.src = src;                                     // (where it goes back to if it falls where he cannot follow)
     }
     this.game.audio?.sfx('gem_burst', { vol: 0.7 });
   }
@@ -129,11 +131,13 @@ export class GemField {
       if (!it || !it.alive) continue;
       if (it.dynamic) {
         it.delay -= dt;
-        if (!it.magnet) {
+        if (it.back) this._comeBack(it, dt);
+        else if (!it.magnet) {
           it.vy -= 30 * dt;
           it.x += it.vx * dt; it.y += it.vy * dt; it.z += it.vz * dt;
-          const g = grid.support(it.x, it.z, it.y, 0.5).y + 0.5;
-          if (it.y < g) {
+          const sup = grid.support(it.x, it.z, it.y, 0.5), g = sup.y + 0.5;
+          if (sup.kind === 'terrain' && it.y < (game.waterY ?? 0) && (game.waterY ?? 0) - sup.y > p.lethalDepth) this._sendBack(it, p);
+          else if (it.y < g) {
             it.y = g;
             if (it.bounces < 3 && Math.abs(it.vy) > 2) { it.vy = -it.vy * 0.5; it.vx *= 0.7; it.vz *= 0.7; it.bounces++; } else { it.vy = 0; it.vx *= 0.8; it.vz *= 0.8; }
           }
@@ -143,9 +147,34 @@ export class GemField {
       const dx = px - it.x, dy = py - it.y, dz = pz - it.z;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < R * R) { this._collect(it, game); continue; }
-      if (!it.magnet && hasSparx && d2 < MR * MR) this._launch(it, Math.sqrt(d2));
+      if (!it.magnet && !it.back && hasSparx && d2 < MR * MR) this._launch(it, Math.sqrt(d2));
       if (it.magnet) this._fly(it, dt, px, py, pz, game);
     }
+  }
+
+  /** firm ground under (x, z) that he can stand on, as { x, y, z }; null over deep water, lava, or a sea of cloud */
+  _firm(x, z, y) {
+    const g = this.game, sup = g.collision.support(x, z, y, 0.5);
+    return sup.kind === 'terrain' && (g.waterY ?? 0) - sup.y > g.player.lethalDepth ? null : { x, y: sup.y, z };
+  }
+
+  /**
+   * A gem out of a chest (a vase, a Snuffer) at the water's edge that falls into what would take the hero hops back out of it, to where it came from; if that was over the deep as well (a Dusk Moth
+   * brought down over the clouds), to the last firm ground he stood on. It is in the realm's count: it must not lie where nobody can go.
+   */
+  _sendBack(it, p) {
+    const s = it.src || p.safe, a = Math.random() * Math.PI * 2, spot = this._firm(s.x + Math.cos(a) * 0.9, s.z + Math.sin(a) * 0.9, s.y + 1);
+    const to = spot && Math.abs(spot.y - s.y) < 1 ? spot : s, d = Math.hypot(to.x - it.x, to.z - it.z);
+    it.back = { x0: it.x, y0: it.y, z0: it.z, x1: to.x, y1: to.y + 0.5, z1: to.z, t: 0, T: 0.7 + d * 0.03, h: 2.5 + d * 0.15 };
+    this.game.fx?.sparkle?.(it.x, this.game.waterY ?? it.y, it.z, it.color, 0.6);
+  }
+
+  /** one step of that hop: an arc, at the end of which the gem lies still (Sparx may take it from there on) */
+  _comeBack(it, dt) {
+    const b = it.back, u = Math.min(1, (b.t += dt) / b.T);
+    it.x = b.x0 + (b.x1 - b.x0) * u; it.z = b.z0 + (b.z1 - b.z0) * u; it.y = b.y0 + (b.y1 - b.y0) * u + b.h * 4 * u * (1 - u);
+    it.vx = it.vz = 0; it.vy = 1;                                    // (in the air: it does not bob)
+    if (u >= 1) { it.back = null; it.vy = 0; it.bounces = 3; }
   }
 
   /** Sparx grabs the gem: remember where it starts and how long / how high the lob will be. */
@@ -238,4 +267,7 @@ export class GemField {
     }
     if (dirty) this.mesh.instanceMatrix.needsUpdate = true;
   }
+
+  /** (the geometry goes with the world's: Game.dispose; the instances' own buffers and the material are this field's) */
+  dispose() { this.mesh.dispose(); this.mesh.material.dispose(); }
 }

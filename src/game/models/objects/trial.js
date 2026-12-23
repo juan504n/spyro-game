@@ -17,6 +17,7 @@
 import { U } from '../../../engine/materials.js';
 import { Rig, setMul, setAlpha } from './common.js';
 import { TAU, litBuilder, lerp, damp, clamp, smooth } from './geo.js';
+import { phaseOf } from '../phase.js';
 
 const LOOK = { stone: 'cobble', crystal: 'crystal_violet', metal: 'metal_brass', glow: [0.72, 0.5, 1.0] };
 const lookOf = (o) => ({ ...LOOK, ...(o && o.look) });
@@ -161,7 +162,7 @@ export function createTrialPylon(assets, opts = {}) {
     setMul(mCrystal, [e * (0.6 + 0.9 * c[0] * k), e * (0.6 + 0.9 * c[1] * k), e * (0.6 + 0.9 * c[2] * k)]);
     setAlpha(mGlow, (0.1 + k * (0.55 + 0.25 * pulse)) * day); tint(mGlow, c); mGlow.visible = k > 0.02;
     setAlpha(mRune, (0.15 + k * 0.7) * day); tint(mRune, c); mRune.visible = true;
-    bob.position.y = 4.3 + Math.sin(st.t * 1.8 + st.phase) * 0.15; bob.rotation.y = st.t * (0.6 + 1.4 * st.k);
+    bob.position.y = 4.3 + Math.sin(st.t * 1.8 + st.phase) * 0.15; bob.rotation.y = phaseOf(st, 'spin', st.t, 0.6 + 1.4 * st.k);
   };
   apply();
   return {
@@ -366,29 +367,15 @@ export function createTrialGoal(assets, opts = {}) {
 
 export function createTrialCourt(assets, opts = {}) {
   const look = lookOf(opts), rig = new Rig(assets), anchors = {}, hw = opts.hw ?? 6.5, hl = opts.hl ?? 11, gw = opts.goalHW ?? 2.4;
-  const mLine = rig.glow(null, { double: true }), mRing = rig.glow('rune_ring', { decal: true });
+  const mRing = rig.glow('rune_ring', { decal: true });
   {
-    // The court is told by thin dashed lines and a rune ring, nothing more: it used to have a tinted floor quad and solid white borders and goal-crease slab, a flat rectangle with straight edges
-    // laid on the snow (a block of glass with outlines), however the ground below was drawn. Dashes read as chalk, and there is no surface to have an edge.
-    const y = 0.07, w = 0.09, dash = 1.1, gap = 1.1;
-    const b = litBuilder(1, 151);
-    const strip = (x0, z0, x1, z1) => {
-      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / (dash + gap))), step = L / n, d = Math.min(dash, step * 0.55) / L;
-      for (let k = 0; k < n; k++) {
-        const t0 = (k + 0.5) / n - d / 2, t1 = (k + 0.5) / n + d / 2;
-        const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
-        const l = Math.hypot(bx - ax, bz - az) || 1, nx = (-(bz - az) / l) * w, nz = ((bx - ax) / l) * w;
-        b.quad([ax - nx, y, az - nz], [bx - nx, y, bz - nz], [bx + nx, y, bz + nz], [ax + nx, y, az + nz], { uv: [0, 0, 1, 1], color: [0.5, 0.5, 0.5], double: true });
-      }
-    };
-    // (no chalk on the ground at all, in the end: any line laid on snow or ice read as a white outline; the goal posts, the goalie and the ring say where the court is)
-    void strip;
+    // (a rune ring in the middle and no more: any line, dash or floor laid on snow or ice read as a white outline; the goal posts, the goalie and the ring say where the court is)
     const r = litBuilder(1, 153);
     flatDisc(r, 2.2, 0.08, 16);
     rig.mesh(r, mRing, null, { name: 'ring' });
   }
   const st = { k: 0.4, want: 0.4 };
-  const apply = () => { const day = 1 - 0.3 * U.uDay.value; setAlpha(mLine, (0.1 + 0.2 * st.k) * day); tint(mLine, look.glow); setAlpha(mRing, (0.2 + 0.5 * st.k) * day); tint(mRing, look.glow); };
+  const apply = () => { const day = 1 - 0.3 * U.uDay.value; setAlpha(mRing, (0.2 + 0.5 * st.k) * day); tint(mRing, look.glow); };
   apply();
   return { ...done(rig, anchors, { radius: Math.max(hw, hl), height: 0.1, poses: { quiet: {} } }), setLit(k) { st.want = clamp(k); }, update(dt) { st.k = damp(st.k, st.want, 4, dt); apply(); } };
 }

@@ -3,7 +3,7 @@
 // mismatched textures) and to compare before and after.
 //   node tools/look-tour.mjs <world id> <out dir> [--n 24] [--seed 1] [--scale 3] [--only places|roads|scatter] [--look smooth|ps1]
 //   (needs the dev server on :5173; GV_URL=... for another)   -> <out dir>/<world>-NN-<tag>.png and <out dir>/manifest.json: [{ file, tag, x, y, z, yaw, ground: {under, why, near: {texture: share}} }]
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writePNG, upscale } from './png.mjs';

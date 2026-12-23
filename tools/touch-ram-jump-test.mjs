@@ -1,7 +1,7 @@
 // Ram + jump on a touch screen, through real touch events (CDP) on an emulated phone: a finger holds RAM, another taps JUMP. As in the original the jump happens with the
 // ram kept: the charge carries on through the air and on landing while RAM stays down, and lifting that finger ends it.
 //   node tools/touch-ram-jump-test.mjs        (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 
 const base = process.env.GV_URL || 'http://127.0.0.1:5173/';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -10,7 +10,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS'
 
 const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
-page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+failOnPageError(page);
 await page.goto(base + '?skip=1&preserve=1');
 await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
 await page.waitForTimeout(1500);

@@ -10,7 +10,7 @@
 // is a failed leg; and a realm with a gate (gp.barrier) has it tried first by the real controller, which runs, jumps and glides at it from the side he comes from: shut, it holds (nothing round the
 // pillars, nothing over them).
 //   node tools/realm-bot.mjs <realm id> [--verbose | --plan]      (--plan prints the routes and does not walk them; needs the dev server on :5173 otherwise, GV_HMR=0 recommended; GV_URL=http://127.0.0.1:PORT/ tests another server)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHeadless, addRuntimeColliders } from './headless-world.mjs';

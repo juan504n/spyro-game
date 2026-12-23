@@ -3,7 +3,7 @@
 // in ONE blow (any state), an ordinary one rings off its coat and the three hits on the open hatch are still the other way; the charge is spent on it; and a supercharged ram into the Colossus's open hatch
 // is three wounds. Gloaming Vale has no ramps.
 //   node tools/ramp-test.mjs        (needs the dev server on :5173, GV_HMR=0 recommended)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 

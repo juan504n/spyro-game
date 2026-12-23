@@ -3,6 +3,7 @@
 // place must (tools/lib/travel-rules.mjs: he can stand there, clear of rock and props, away from the Snuffers, not in a pocket...), so the list is valid by construction; re-run it after the
 // realm's layout changes. The generator (tools/new-realm.mjs) calls it, and registers the list in travel.js.
 //   node tools/realm-travel.mjs <realm id> [--dry]
+import { isMain } from './lib/main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,7 +128,7 @@ export function registerTravel(id, root = ROOT) {
   return true;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const id = process.argv[2], dry = process.argv.includes('--dry');
   if (!id) { console.log('usage: node tools/realm-travel.mjs <realm id> [--dry]'); process.exit(1); }
   const { entry, problems } = findTravelPlaces(id);

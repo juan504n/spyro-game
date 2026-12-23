@@ -37,6 +37,8 @@ export class Player {
     this.coyoteT = 0; this.bufferT = 0;
     this.gliding = false;
     this.chargeT = 0; this.chargeCd = 0; this.superT = 0;
+    this.wantCharge = false;        // RAM was pressed and is still held, and the charge has not begun yet
+    this.guarded = false;           // nothing may hurt him or throw him (a cutscene holds him still: the finale, the ending); unlike invulnT it does not make him blink
     this.flameT = 0; this.flameCd = 0; this.flameTick = 0;
     this.hurtT = 0; this.invulnT = 0;
     this.landPulse = 0;
@@ -66,14 +68,14 @@ export class Player {
     this.x = this.px = x; this.y = this.py = y; this.z = this.pz = z;
     this.yaw = this.pyaw = yaw;
     this.vx = this.vy = this.vz = 0;
-    this.grounded = false; this.gliding = false; this.chargeT = 0; this.flameT = 0; this.dead = false; this.deadT = 0;
+    this.grounded = false; this.gliding = false; this.chargeT = 0; this.superT = 0; this.flameT = 0; this.dead = false; this.deadT = 0;
     this.hurtT = 0; this.jumpsUsed = 0;
     this.safe = { x, y, z, yaw };
   }
 
   get speed() { return Math.hypot(this.vx, this.vz); }
   get canAct() { return !this.dead && !this.locked && this.hurtT <= 0; }
-  get invulnerable() { return this.invulnT > 0 || this.dead; }
+  get invulnerable() { return this.invulnT > 0 || this.guarded || this.dead; }
 
   /** Damage: returns true if it landed (game handles Sparx/death). */
   hurt(fromX, fromZ, power = 1) {
@@ -92,7 +94,7 @@ export class Player {
 
   /** A blast of wind (a Gale Spirit, foes/gust.js): the hero is thrown along (dx, dz) at `power` m/s and cannot steer for half a second (the knockback's friction takes about a third of the speed in metres). Nothing is hurt. */
   shove(dx, dz, power) {
-    if (this.dead || this.carry || this.invulnT > 0) return false;          // (not in the grace of an arrival or a blow: a hero just set down is not blown off)
+    if (this.carry || this.invulnerable) return false;          // (not in the grace of an arrival or a blow: a hero just set down is not blown off)
     this.vx = dx * power; this.vz = dz * power; this.vy = Math.max(this.vy, 3.5);
     this.hurtT = Math.max(this.hurtT, 0.55);
     this.chargeT = 0; this.flameT = 0; this.gliding = false; this.grounded = false;
@@ -102,6 +104,7 @@ export class Player {
 
   kill() {
     if (this.dead) return;
+    this.wantCharge = false;
     this.dead = true; this.deadT = 0; this.hurtT = 0; this.chargeT = 0; this.superT = 0; this.flameT = 0; this.gliding = false;
     this.vx *= 0.3; this.vz *= 0.3;
     this.emit('die');
@@ -158,6 +161,9 @@ export class Player {
 
     // ---- ability inputs -------------------------------------------------------------------------------------------
     if (ctl && input.pressed('jump')) this.bufferT = P.jumpBuffer;
+    // a press of RAM he cannot answer yet - he is breathing fire, gliding, reeling, or has just stopped a charge - is kept for as long as RAM stays held (one press is one charge: a charge that ends on a wall is not begun again)
+    if (input.pressed('charge')) this.wantCharge = true;
+    if (this.locked || !input.down('charge')) this.wantCharge = false;
     // charging lasts only while the charge button is held: let go (or lose control) and it stops at once
     if (this.chargeT > 0 && !(ctl && input.down('charge'))) this._endCharge();
 
@@ -168,7 +174,8 @@ export class Player {
         this.gliding = true; this.bufferT = 0; this.emit('glide');
       }
       if (this.gliding && !input.down('jump')) this.gliding = false;
-      if (input.pressed('charge') && input.down('charge') && this.chargeCd <= 0 && this.chargeT <= 0 && !this.gliding && this.flameT <= 0) {
+      if (this.wantCharge && this.chargeCd <= 0 && this.chargeT <= 0 && !this.gliding && this.flameT <= 0) {
+        this.wantCharge = false;
         this.chargeT = 1e-4; this.emit('charge');           // (chargeT = seconds charged so far; > 0 means "charging")
         // charge in the input direction if steering, else forward
         if (mag > 0.3) this.yaw = Math.atan2(wx, wz);
@@ -365,12 +372,12 @@ export class Player {
   _aimTargets() {
     const g = this.game, out = this._aimList || (this._aimList = []);
     out.length = 0;
-    for (const b of g.objects?.braziers || []) if (!b.lit) out.push({ x: b.x, z: b.z, r: 0.9 });
-    for (const v of g.objects?.vases || []) if (!v.broken) out.push({ x: v.x, z: v.z, r: 0.6 });
-    for (const c of g.objects?.chests || []) if (!c.opened) out.push({ x: c.x, z: c.z, r: 1.1 });
-    for (const b of g.beacons?.list || []) if (!b.litFlag && !b.sealed) out.push({ x: b.x, z: b.z, r: b.radius || 1.5 });          // (a lantern a trial seals is not aimed at: the trial's own things are)
+    for (const b of g.objects?.braziers || []) if (!b.lit) out.push({ x: b.x, y: b.y, z: b.z, r: 0.9 });
+    for (const v of g.objects?.vases || []) if (!v.broken) out.push({ x: v.x, y: v.y, z: v.z, r: 0.6 });
+    for (const c of g.objects?.chests || []) if (!c.opened) out.push({ x: c.x, y: c.y, z: c.z, r: 1.1 });
+    for (const b of g.beacons?.list || []) if (!b.litFlag && !b.sealed) out.push({ x: b.x, y: b.y, z: b.z, r: b.radius || 1.5 });          // (a lantern a trial seals is not aimed at: the trial's own things are)
     if (g.trials) for (const q of g.trials.targets()) out.push(q);
-    for (const e of g.enemies?.list || []) if (e.state !== 'dead' && !e.untargetable) out.push({ x: e.x, z: e.z, r: 0.8 });          // (a mole underground cannot be aimed at)
+    for (const e of g.enemies?.list || []) if (e.state !== 'dead' && !e.untargetable) out.push({ x: e.x, y: e.y, z: e.z, r: 0.8 });          // (a mole underground cannot be aimed at)
     return out;
   }
 
@@ -379,7 +386,7 @@ export class Player {
    * has the last word: with it pushed, the assist only helps if it already points roughly at that target.
    */
   _aimAssist(dt, mag, wx, wz) {
-    const b = aimBearing(this.x, this.z, this.yaw, this._aimTargets());
+    const b = aimBearing(this.x, this.z, this.yaw, this._aimTargets(), undefined, this.y);
     if (b === null) return;
     if (mag > 0.25 && Math.abs(angDiff(b, Math.atan2(wx, wz))) > 0.7) return;
     this.yaw = aimStep(this.yaw, b, dt);
@@ -466,7 +473,7 @@ export class Player {
     this.x = this.px = s.x; this.y = this.py = s.y + 0.05; this.z = this.pz = s.z;
     this.yaw = this.pyaw = s.yaw;
     this.vx = this.vy = this.vz = 0;
-    this.gliding = false; this.chargeT = 0; this.flameT = 0; this.waterT = 0; this.inWater = false; this.grounded = false; this.hurtT = 0;
+    this.gliding = false; this.chargeT = 0; this.flameT = 0; this.waterT = 0; this.inWater = false; this.grounded = false; this.hurtT = 0; this.superT = 0;
     this.invulnT = Math.max(this.invulnT, 1.2);
     this.game.sparx?.snapTo?.(this);          // (Sparx is set back with him: he does not streak across the world after him)
     this.emit('respawn', fromHazard);

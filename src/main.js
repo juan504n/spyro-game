@@ -1,6 +1,7 @@
 import { Gfx } from './engine/gfx.js';
 import { U } from './engine/materials.js';
 import { installErrorLog } from './engine/errlog.js';
+import { fatal, explain } from './engine/fatal.js';
 import { HD, HD_STATS, configureHD } from './engine/textures/hd/index.js';
 
 installErrorLog();      // (debug mode shows the last errors: catch them from the very start, including the ones while the world builds)
@@ -8,28 +9,13 @@ installErrorLog();      // (debug mode shows the last errors: catch them from th
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('screen');
 
-/** A visible message instead of a silent black page (no WebGL2, a crash while building the world, ...). */
-function fatal(headline, detail) {
-  try {
-    let d = document.getElementById('fatal');
-    if (!d) {
-      d = document.createElement('div');
-      d.id = 'fatal';
-      d.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;padding:24px;box-sizing:border-box;text-align:center;background:#000;color:#c8bce8;font:16px/1.6 monospace;z-index:20;white-space:pre-wrap;overflow:auto';
-      document.body.appendChild(d);
-    }
-    d.textContent = `${headline}\n\n${detail}`;
-  } catch (e) { /* nothing more we can do */ }
-}
-const explain = (e) => String((e && (e.message || e)) || e).slice(0, 300);
-
 let gfx = null;
 try {
   gfx = new Gfx(canvas, { preserve: params.has('preserve') });
 } catch (e) {
   console.error(e);
   window.__error = String((e && e.stack) || e);
-  fatal('GLOAMING VALE COULD NOT START', `It needs a browser with WebGL2 enabled.\n\n${explain(e)}`);
+  fatal('GLOAMING VALE COULD NOT START', `It needs a browser with WebGL2 enabled.\n\n${explain(e)}`, { reload: false });
 }
 
 if (gfx) configureHD(params, navigator, gfx.settings.hd);        // (the HD textures: ?hd=0 is off, ?hd=128 the smaller size; with no answer the player's choice, and a slow device is given 128: see engine/textures/hd/index.js)
@@ -66,7 +52,7 @@ async function boot() {
     last = now;
     clock.t += dt;
     U.uTime.value = clock.t;
-    if (!scene) return;
+    if (!scene || lost) return;
     // 30 fps lock: simulate every frame, render every other one (the original ran at 30)
     let doRender = true;
     if (gfx.settings.fps30) {
@@ -95,7 +81,27 @@ async function boot() {
   if (!scene.deferReady) window.__ready = true;
 }
 
+// The graphics device can be taken away while the game runs (a phone that puts the tab to sleep, a driver that restarts). three asks for it back and uploads everything anew; until then the game waits, and if
+// it does not come back the player is told, instead of a frozen picture over a game that goes on without him.
+let lost = false;
+function watchContext() {
+  let timer = 0, close = null;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    try { scene?.onContextLost?.(); } catch (err) { console.error(err); }
+    clearTimeout(timer);
+    timer = setTimeout(() => { close = fatal('THE PICTURE WAS LOST', 'The graphics device stopped answering. The game is paused and waits for it.\n\nIf it does not come back, reload the page: the realms you restored are saved.'); }, 1500);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(timer);
+    close?.(); close = null;
+    lost = false;
+  });
+}
+
 if (gfx) {
+  watchContext();
   window.addEventListener('resize', () => gfx.resize());
   boot().catch((e) => {
     console.error(e);

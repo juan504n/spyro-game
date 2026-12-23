@@ -2,7 +2,7 @@
 // Textures are cached per Assets instance and are shared by every model that asks for the same variant, so models
 // must NOT dispose them.
 import { Pix } from '../../../engine/textures/pix.js';
-import { texFromPix, makeMaterial } from '../../../engine/materials.js';
+import { texFromPix } from '../../../engine/materials.js';
 
 const caches = new WeakMap();
 
@@ -18,15 +18,23 @@ export function derivedTexture(assets, name, key, paint, size = null, tile = nul
     if (size) p = new Pix(size[0], size[1]);            // blank canvas of a custom size; paint() fills it from `src`
     else { p = new Pix(src.w, src.h); p.data.set(src.data); }   // private copy of the source, recoloured in place
     paint(p, src);
+    // (the smooth look: the source's HD painting, taken through the same change of colours; a `paint` that lays out a canvas of its own brings its own HD version, as the cracked wall does)
+    if (!size && typeof src.hd === 'function' && typeof p.hd !== 'function') {
+      let made = null;
+      const hd = () => {
+        if (made) return made;
+        const h = src.hd();
+        made = new Pix(h.w, h.h); made.data.set(h.data);
+        paint(made, h);
+        return made;
+      };
+      hd.mip = src.hd.mip;
+      Object.defineProperty(p, 'hd', { value: hd, enumerable: false, configurable: true });
+    }
     t = texFromPix(p, { tile: tile ?? (assets.tile ? assets.tile(name) : true) });
     m.set(k, t);
   }
   return t;
-}
-
-/** Build a unique PS1 material around an already-built THREE texture. */
-export function materialFor(map, o = {}) {
-  return makeMaterial({ map, ...o });
 }
 
 export function rgb2hsv(r, g, b) {

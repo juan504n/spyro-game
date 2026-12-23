@@ -138,7 +138,7 @@ export function createSparx(assets, opts) {
 
       // body: bob and hover, nose down when he is speeding along, rolling into turns, a wobble when hurt
       const bob = 0.03 * Math.sin(t * 5.2) + 0.012 * Math.sin(t * 11);
-      const pitch = -0.30 * sp - 0.03 * vy + 0.05 * Math.sin(t * 2.6) + 0.35 * grab;
+      const pitch = 0.30 * sp - 0.03 * vy + 0.05 * Math.sin(t * 2.6) + 0.35 * grab;
       const roll = -0.5 * turn + 0.05 * Math.sin(t * 3.3) + hurt * 0.6 * Math.sin(t * 38);
       body.position.y = bob;
       body.rotation.x = damp(body.rotation.x, pitch, 10, dt);

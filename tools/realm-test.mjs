@@ -2,7 +2,7 @@
 // day climbs, the gate (if the brief has one) opens, the last goal starts the finale and opens the ring of light over it, a jump in the ring carries the hero up and out to the world the realm
 // leads to, and the realm entered again from there is found restored. Between the steps the app's clock is run forward in 1/30 s steps so waiting does not take real time.
 //   node tools/realm-test.mjs <realm id>      (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=http://127.0.0.1:PORT/ tests another server, e.g. a scratch checkout's)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import { tideLevel } from '../src/game/realm/tide.js';
 import { homecoming as homecomingAt, homeOk } from './lib/homecoming.mjs';
 import path from 'node:path';

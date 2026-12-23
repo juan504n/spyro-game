@@ -8,6 +8,7 @@
 import { U } from '../../../engine/materials.js';
 import { Rig, setMul, setAlpha } from './common.js';
 import { TAU, flatRot, litBuilder, lerp, damp, clamp, smooth } from './geo.js';
+import { phaseOf } from '../phase.js';
 
 const Y = { plinth: 0.7, post: 2.5, centre: 3.85 };           // the plinth's top, the spindle's foot, the middle of the lens
 const R = 1.25;                                               // the lens's radius
@@ -129,7 +130,7 @@ export function createTidelens(assets, opts = {}) {
     setAlpha(mRune, k * (0.7 + 0.25 * pulse) * dim);
     mRune.uniforms.uColorMul.value.setRGB(0.5, 1.0, 0.86);
     mRune.visible = k > 0.001;
-    runeSpin.rotation.y = -t * 0.25 * k;
+    runeSpin.rotation.y = -phaseOf(st, 'rune', t, 0.25 * k);
     setAlpha(mHoop, k * (0.4 + 0.2 * pulse) * dim);
     mHoop.uniforms.uColorMul.value.setRGB(0.55, 1.0, 0.9);
     hoop.rotation.y = t * 0.4;
@@ -153,7 +154,7 @@ export function createTidelens(assets, opts = {}) {
       pose = pose || {};
       if (pose.t !== undefined) st.t = pose.t; else st.t += dt;
       if (pose.lit !== undefined) st.target = clamp(pose.lit);
-      if (!st.init) { st.k = st.target; st.init = true; } else st.k = damp(st.k, st.target, 4.5, dt);
+      if (!st.init) { st.k = st.target; st.init = true; st.kick = 0; } else st.k = damp(st.k, st.target, 4.5, dt);
       if (Math.abs(st.k - st.target) < 0.002) st.k = st.target;
       st.kick = Math.max(0, st.kick - dt * 0.3);
       apply(dt);

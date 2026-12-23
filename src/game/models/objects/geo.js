@@ -132,8 +132,6 @@ export function pyramid(b, n, r, h, o = {}) {
 }
 
 /** Colour helpers: multiply / mix tints ([r,g,b] 0..1). */
-export const tintMul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-export const tintMix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
 /**
  * Surface of revolution with explicit texture rows. profile = [[r, y, v], ...] bottom -> top; u runs 0..o.uWrap (default

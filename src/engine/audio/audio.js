@@ -9,8 +9,8 @@
 // that needs them: the Guardian's sounds (a fifth of the cost, and only a hero who has restored every realm hears them: audio.load('guardian')),
 // and the SONG of a world (every world has its own, songs.js: audio.loadSong(id) makes it, audio.setSong(id) plays it with a crossfade; the
 // song of the world the hero has left is kept for his return and the one before it is freed). Rendering is sliced
-// into small jobs with time-boxed yields so the page stays responsive; total main-thread cost is
-// roughly 1-2 s on a desktop machine. Every public method is safe to call at any time: before init,
+// into small jobs that a Worker runs (synthworker.js), so the page stays responsive; where a Worker cannot be had
+// the page runs them itself with time-boxed yields (1-2 s of the main thread on a desktop machine). Every public method is safe to call at any time: before init,
 // after a failed init, or with unknown names it is a silent no-op (unknown names warn once).
 //
 // Signal graph (all gains smoothed with setTargetAtTime / linear ramps, never stepped):
@@ -31,10 +31,11 @@
 // burst of 20 gems cannot stack into a clipped spike.
 
 import { SR, softLimit } from './synth.js';
-import { assetJobs, lazyJobs, LAZY_GROUPS, LAZY_NAMES, STINGER_NAMES } from './assets.js';
-import { songBuffers, songJobsOf, songAmbience, stingerRate, hasSong, DEFAULT_SONG, SONG_IDS } from './songs.js';
+import { jobsFor, LAZY_GROUPS, LAZY_NAMES, STINGER_NAMES } from './assets.js';
+import { songBuffers, songAmbience, stingerRate, hasSong, DEFAULT_SONG, SONG_IDS } from './songs.js';
 import { SFX_NAMES, LOOP_NAMES, trimOf } from './sfx.js';
 import { clearInstrumentCache } from './instruments.js';
+import { renderInWorker, stopWorker, workerState } from './synthclient.js';
 
 const MAX_VOICES = 48;
 const PER_NAME_CAP = { gem_red: 10, gem_green: 10, gem_blue: 10, gem_gold: 8, gem_purple: 6, footstep_a: 3, footstep_b: 3, footstep_c: 3, footstep_stone: 3, dialog_blip: 6, ui_move: 3 };
@@ -462,6 +463,26 @@ function switchSong(id) {
   return true;
 }
 
+/** A sound has been made: WebAudio gets it. */
+function adopt(k, pcm) {
+  try {
+    S.buffers.set(k, toAudioBuffer(pcm));
+    if (/^(gloaming|daybreak|song_.+_(dusk|dawn))$/.test(k)) { S.songLog.push(k); if (S.songLog.length > 64) S.songLog.shift(); }
+  } catch (e) {
+    warnOnce('buffer failed for', k);
+  }
+}
+
+/** Make a set of sounds (assets.js jobsFor: { set: 'core' | 'group' | 'song', ... }) in the Worker, or here when there is none (or it breaks down: what it did not get to is made here). */
+async function renderSet(spec, tell, opt = {}) {
+  let far = -1;
+  const report = (f) => { if (f > far) { far = f; tell(f); } };                              // (the bar never goes back, even where the page takes over from the Worker)
+  const done = await renderInWorker(spec, { report, token: opt.token, adopt: (k, pcm) => { if (!S.buffers.has(k)) adopt(k, pcm); } });
+  if (done || (opt.token && opt.token.stop)) return;
+  const out = {};
+  await renderJobs(jobsFor(spec, out), out, report, opt);
+}
+
 /**
  * Run render jobs with time-boxed yields (the page stays responsive) and hand each result to WebAudio as soon as it is made. `out` is the object the jobs write their PCM to; `report(0..1)` is called as
  * jobs complete. opt: { slice (ms of work before the page gets its turn, 10), gap (ms of waiting between slices, 0: only a yield), token ({ stop: true } ends the run: the work of a song that is gone) }.
@@ -495,12 +516,7 @@ async function renderJobs(jobs, out, report, opt = {}) {
     for (const k of Object.keys(out)) {
       if (!S.buffers.has(k) && out[k] && (out[k] instanceof Float32Array || out[k].L)) {
         if (!stopped()) {
-          try {
-            S.buffers.set(k, toAudioBuffer(out[k]));
-            if (/^(gloaming|daybreak|song_.+_(dusk|dawn))$/.test(k)) { S.songLog.push(k); if (S.songLog.length > 64) S.songLog.shift(); }
-          } catch (e) {
-            warnOnce('buffer failed for', k);
-          }
+          adopt(k, out[k]);
         }
         delete out[k]; // release the PCM as soon as the AudioBuffer owns a copy
       }
@@ -520,9 +536,8 @@ function loadGroup(group, onProgress) {
   if (S.lazyLoading.has(group)) return S.lazyLoading.get(group);
   const p = (async () => {
     try {
-      const out = {};
       const report = (f) => { try { if (onProgress) onProgress(f); } catch (e) { /* the game's callback must not break audio */ } };
-      await renderJobs(lazyJobs(group, out), out, report);
+      await renderSet({ set: 'group', group }, report);
       clearInstrumentCache();
       S.lazyDone.add(group);
       report(1);
@@ -546,9 +561,8 @@ function loadSongNow(id, onProgress) {
   const rest = b.dusk && b.dawn ? 'dawn' : null;
   const p = (async () => {
     try {
-      const out = {};
       const report = (f) => { try { if (onProgress) onProgress(f); } catch (e) { /* the game's callback must not break audio */ } };
-      await renderJobs(songJobsOf(id, out, { variants: [first] }), out, report);
+      await renderSet({ set: 'song', id, variants: [first] }, report);
       report(1);
     } catch (e) {
       warnOnce('song failed', id + ': ' + (e && e.message));
@@ -572,8 +586,7 @@ function makeDawnWhilePlaying(id) {
   S.songBg.set(id, token);
   const done = (async () => {
     try {
-      const out = {};
-      await renderJobs(songJobsOf(id, out, { variants: ['dawn'] }), out, () => {}, { token, slice: 5, gap: 8 });
+      await renderSet({ set: 'song', id, variants: ['dawn'] }, () => {}, { token, slice: 5, gap: 8 });
     } catch (e) {
       warnOnce('song failed', id + ': ' + (e && e.message));
     }
@@ -612,9 +625,8 @@ export const audio = {
           const kick = () => tryResume();
           for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, kick, { passive: true });
         }
-        const out = {};
         if (!S.song) S.song = DEFAULT_SONG;
-        await renderJobs(assetJobs(out, { songs: [S.song] }), out, report);                  // (the sounds of the game and the song of the world the hero is in)
+        await renderSet({ set: 'core', songs: [S.song] }, report);                  // (the sounds of the game and the song of the world the hero is in)
         for (const g of S.lazyWanted) await loadGroup(g, null);                                // (a place that asked for its sounds before the audio was up)
         if (!songMade(S.song)) await loadSongNow(S.song, null);                                // (he has moved to another world while the audio was being made)
         if (!songMade(S.song) && S.song !== DEFAULT_SONG) {                                    // (a song that could not be made must not take the sounds of the game with it: Vale's tune plays instead)
@@ -625,12 +637,14 @@ export const audio = {
         const core = ['amb_dusk', 'amb_day', ...STINGER_NAMES.map((n) => 'stinger_' + n)];
         S.ready = core.every((k) => S.buffers.has(k)) && songMade(S.song);
         S.failed = !S.ready;
+        if (S.ready) for (const g of S.lazyWanted) if (!S.lazyDone.has(g)) loadGroup(g, null);      // (asked for while the last of it was being made)
       } catch (e) {
         S.failed = true;
         S.ready = false;
         warnOnce('init failed', e && e.message);
       }
       if (S.failed) {
+        stopWorker();
         // leave nothing half-built behind and allow a later init() (e.g. from another gesture) to retry
         try {
           if (S.ctx && S.ctx.close) S.ctx.close();
@@ -998,7 +1012,7 @@ export const audio = {
   /** Testing hook: graph nodes, live voice count and loaded buffer names. */
   get _debug() {
     const gains = S.music ? Object.fromEntries([...Object.entries(S.music.gains), ...(S.music.song ? Object.entries(S.music.song.gains).map(([k, g]) => ['song_' + k, g]) : [])].map(([k, g]) => [k, g.gain.value])) : null;
-    return { nodes: S.n, voices: S.voices.filter((v) => !v.stolen).length, voicesTotal: S.voices.length, pooled: S.pools.world.length + S.pools.ui.length, buffers: [...S.buffers.keys()], failed: S.failed, gains, day: S.day, song: S.song, playing: S.music && S.music.song ? S.music.song.id : null, songsMade: Object.keys(songsMadeIds()), songsComplete: Object.keys(songsMadeIds()).filter(songComplete), songSources: S.songSrc, stingerRate: S.stingerRate, stingerSpan: S.stingerSpan, songLog: S.songLog.slice(), songTiming: S.music && S.music.song ? { t0: S.music.song.t0, dawn: S.music.song.dawnStart || null, dur: (() => { const b = songBuffers(S.music.song.id); const x = S.buffers.get(b.dusk || b.dawn); return x ? x.duration : 0; })() } : null };
+    return { worker: workerState(), bufferOf: (k) => S.buffers.get(k), nodes: S.n, voices: S.voices.filter((v) => !v.stolen).length, voicesTotal: S.voices.length, pooled: S.pools.world.length + S.pools.ui.length, buffers: [...S.buffers.keys()], failed: S.failed, gains, day: S.day, song: S.song, playing: S.music && S.music.song ? S.music.song.id : null, songsMade: Object.keys(songsMadeIds()), songsComplete: Object.keys(songsMadeIds()).filter(songComplete), songSources: S.songSrc, stingerRate: S.stingerRate, stingerSpan: S.stingerSpan, songLog: S.songLog.slice(), songTiming: S.music && S.music.song ? { t0: S.music.song.t0, dawn: S.music.song.dawnStart || null, dur: (() => { const b = songBuffers(S.music.song.id); const x = S.buffers.get(b.dusk || b.dawn); return x ? x.duration : 0; })() } : null };
   },
 };
 

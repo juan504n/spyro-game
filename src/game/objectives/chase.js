@@ -6,9 +6,10 @@
 //
 //   spec { kind: 'chase', final: the Heartbloom, route: [[x, z] ...], catches: [indexes into route: where it is cornered; the last is the last point], gate: the catch (1-based) after which the ice gate melts }
 import { Objective } from './base.js';
+import { CHASE_PURSE } from './problems.js';
 import { makeModel } from '../models/fallback.js';
 
-export const CHASE = { height: 2.8, scale: 3.0, runSpeed: 10.2, fleeR: 26, slowSpeed: 3.6, lagR: 38, catchR: 3.3, touchR: 1.8, waitR: 20, stunT: 1.3, cornerT: 40, gems: [2, 2, 1, 1, 5] };
+export const CHASE = { height: 2.8, scale: 3.0, runSpeed: 10.2, fleeR: 26, slowSpeed: 3.6, lagR: 38, catchR: 3.3, touchR: 1.8, waitR: 20, stunT: 1.3, cornerT: 40, gems: CHASE_PURSE };
 
 const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 

@@ -6,6 +6,7 @@
 //
 //   spec { kind: 'duel', final: the Heartforge, arena: [x, z] (the middle of the caldera), arenaR, home: [x, z]? (where it stands, 13 m from the middle by default), wounds: 9 }
 import { Objective } from './base.js';
+import { DUEL_PURSE } from './problems.js';
 import { makeModel } from '../models/fallback.js';
 
 export const DUEL = { superWounds: 3, scale: 2.2, wake: 34, roar: 1.5, walk: [3.2, 4.0, 4.8], turn: 1.1, near: 6.4, raise: [1.15, 1.0, 0.85], slamR: 8.6, jumpOver: 1.1, vent: [2.7, 2.4, 2.1], shut: 1.0, quakeSpeed: 15, quakeR: 21, quakeBand: 1.8, chestY: 3.3, hitR: 3.4, dieT: 2.4, leave: 8 };
@@ -13,7 +14,6 @@ export const DUEL = { superWounds: 3, scale: 2.2, wake: 34, roar: 1.5, walk: [3.
 const RING_K = 0.875;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const wrapA = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
-const gems = (...a) => a;
 
 export class Duel extends Objective {
   constructor(game, spec) {
@@ -78,7 +78,11 @@ export class Duel extends Objective {
         break;
       case 'home': {
         const d = Math.hypot(this.home[0] - e.x, this.home[1] - e.z);
-        if (d > 1.5) { e.yaw += clamp(wrapA(Math.atan2(this.home[0] - e.x, this.home[1] - e.z) - e.yaw), -D.turn * dt, D.turn * dt); this._walk(dt, 4.4, true); }
+        if (d > 1.5) {
+          const off = wrapA(Math.atan2(this.home[0] - e.x, this.home[1] - e.z) - e.yaw);
+          e.yaw += clamp(off, -D.turn * dt, D.turn * dt);
+          this._walk(dt, 4.4 * Math.max(0.12, Math.cos(off)), true);                  // (slower the more it has to turn: at full stride it turns in a circle of 4 m, and would walk round and round its place)
+        }
         else this.state = 'sleep';
         if (!p.dead && inArena && dp < D.wake) this.state = 'advance';
         break;
@@ -132,7 +136,7 @@ export class Duel extends Objective {
     const flame = p.flameT > 0 && p.flameHits(c.x, c.y, c.z, D.hitR, 3.2);
     if (!ram && !flame) return;
     if (this.shutT > 0) {
-      if (ram) { g.audio?.sfx('armor_clang', { vol: 0.9 }); p.shove?.(p.x - this.e.x, p.z - this.e.z, 9); p.chargeT = 0; p.chargeCd = 0.4; }
+      if (ram) { g.audio?.sfx('armor_clang', { vol: 0.9 }); this._repel(p, 9); p.chargeT = 0; p.chargeCd = 0.4; }
       return;
     }
     // (a SUPERCHARGED ram - off a ramp of the crags, systems/ramps.js - is a brute's three wounds at once, and the charge is spent)
@@ -143,10 +147,16 @@ export class Duel extends Objective {
     g.cam.shake(0.4, 0.35);
     g.fx.hitSpark(c.x, c.y, c.z, 1.4);
     g.fx.shards(c.x, c.y, c.z, [[1, 0.6, 0.2], [0.3, 0.2, 0.2]], 12);
-    if (ram) { p.chargeT = 0; p.chargeCd = 0.4; p.shove?.(p.x - this.e.x, p.z - this.e.z, 7); }
+    if (ram) { p.chargeT = 0; p.chargeCd = 0.4; this._repel(p, 7); }
     this.progress(this.wounds / this.need);
-    if (this.wounds >= this.need) { this.state = 'dead'; this.st = 0; this.quake = null; g.audio?.sfx('foe_bash', { vol: 1 }); g.hud.hint('THE COLOSSUS FALLS! THE HEARTFORGE BURNS AGAIN', 5); g.gems.burst(this.e.x, this.e.y + 2, this.e.z, gems(10, 10, 5, 5, 5, 2, 2, 2), 3); }
+    if (this.wounds >= this.need) { this.state = 'dead'; this.st = 0; this.quake = null; g.audio?.sfx('foe_bash', { vol: 1 }); g.hud.hint('THE COLOSSUS FALLS! THE HEARTFORGE BURNS AGAIN', 5); g.gems.burst(this.e.x, this.e.y + 2, this.e.z, DUEL_PURSE, 3); }
     else if (this.wounds === Math.ceil(this.need * 0.33) || this.wounds === Math.ceil(this.need * 0.66)) g.hud.hint(this.phase === 1 ? 'IT IS ANGRY NOW: ITS SLAM SHAKES THE FLOOR! JUMP THE QUAKE TOO' : 'NEARLY DONE: IT SLAMS TWICE! KEEP HITTING THE HATCH', 5);
+  }
+
+  /** throws the hero straight back from it at `power` m/s (Player.shove takes a direction of length one) */
+  _repel(p, power) {
+    const dx = p.x - this.e.x, dz = p.z - this.e.z, l = Math.hypot(dx, dz) || 1;
+    p.shove?.(dx / l, dz / l, power);
   }
 
   _hide() { this.model.root.visible = false; this.mark.alpha = 0; this.quakeMark.alpha = 0; this.hatch.alpha = 0; }

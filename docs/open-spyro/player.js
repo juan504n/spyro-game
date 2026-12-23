@@ -5,7 +5,7 @@
 //   hd        Beetle PSX (mednafen_psx_hw) with its software renderer at 2x/4x/8x internal resolution:
 //             a real dump of the console's BIOS is required. (Its OpenGL renderer does not start in
 //             this EmulatorJS build; the software one upscales just as well, on the CPU.)
-import { inspectDisc, cueFor, RETAIL_EXE, RETAIL_SHA1 } from './disc.js';
+import { inspectDisc, cueFor, filesOfCue, RETAIL_EXE, RETAIL_SHA1 } from './disc.js';
 import { FPS60, patchFits } from './patches.js';
 
 const $ = (id) => document.getElementById(id);
@@ -116,15 +116,31 @@ function sortOut(files) {
   if (cues.length === 1 && raws.length) return { files: [cues[0], ...raws], name: `${cues[0].name} + ${raws.length === 1 ? raws[0].name : `${raws.length} tracks`}`, inspect: raws[0] };
   if (raws.length === 1) return { files: [raws[0]], name: raws[0].name, inspect: raws[0] };
   if (single && files.length === 1) return { files: [single], name: single.name, inspect: null };
+  if (cues.length > 1) return 'More than one .cue: choose one disc at a time.';
+  if (raws.length > 1) return 'A disc in several .bin files needs its .cue: choose them all together.';
   if (cues.length && !raws.length) return 'A .cue is only the index of the disc: choose its .bin as well (both at once).';
   return 'Not a disc image this page knows. Choose a .bin (and its .cue), .iso, .chd, .pbp or an archive of them.';
 }
 
+// A disc with its own .cue: its tracks under the names the .cue uses. -> what is wrong, or null
+async function fitToCue(picked) {
+  if (ext(picked.files[0].name) !== 'cue') return null;
+  const fit = await filesOfCue(picked.files[0], picked.files.slice(1));
+  if (fit.error) return fit.error;
+  picked.files = [picked.files[0], ...fit.files];
+  picked.inspect = fit.files[0];
+  return null;
+}
+
+let choices = 0;
 async function choose(fileList) {
   const files = [...fileList];
   if (!files.length) return;
+  const turn = (choices += 1);
   const picked = sortOut(files);
-  if (typeof picked === 'string') { show(files.map((f) => f.name).join(', '), picked, 'warn'); return; }
+  const wrong = typeof picked === 'string' ? picked : await fitToCue(picked);
+  if (turn !== choices) return; // another disc was chosen meanwhile
+  if (wrong) { disc = null; refreshPlay(); show(files.map((f) => f.name).join(', '), html(wrong), 'warn'); return; }
   disc = picked;
   refreshPlay();
   const size = files.reduce((n, f) => n + f.size, 0);
@@ -282,7 +298,7 @@ showGfx(loadGfx());
   if (!Array.isArray(last) || !last.length || !last.every((f) => f instanceof Blob)) return;
   const files = last.map((f) => (f instanceof File ? f : new File([f], 'disc.bin')));
   const picked = sortOut(files);
-  if (typeof picked === 'string') return;
+  if (typeof picked === 'string' || await fitToCue(picked)) return;
   $('remembered').style.display = 'block';
   $('remembered-name').textContent = `${picked.name} · ${mb(files.reduce((n, f) => n + f.size, 0))}`;
   $('play-remembered').addEventListener('click', () => boot(picked.files));

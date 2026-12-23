@@ -33,7 +33,6 @@ export function spring(S, key, target, k, c, dt) {
 /** frame-rate independent exponential approach */
 export const damp = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
 export const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-export const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
 /** deterministic tiny PRNG so several instances desync their idle timers without Math.random in the geometry path */
 let _instance = 0;
@@ -319,22 +318,6 @@ export function bar(bld, a, c, r0, r1, col, { segs = 4, cap1 = false, col1 = nul
   loft(bld, [{ z: 0, rx: r0, col }, { z: len, rx: r1, col: c1 }], { segs, cap1, rot });
   bld.pop();
   return bld;
-}
-
-/** Point on a loft's surface at axial position z and ring angle th (rings must be ordered along z). */
-export function ringPoint(rings, z, th, grow = 0) {
-  let i = 0;
-  const inc = rings[rings.length - 1].z >= rings[0].z;
-  for (let k = 0; k < rings.length - 1; k++) {
-    const a = rings[k].z, c = rings[k + 1].z;
-    if (inc ? (z >= a && z <= c) : (z <= a && z >= c)) { i = k; break; }
-    i = k;
-  }
-  const A = rings[i], B = rings[i + 1];
-  const t = clamp((z - A.z) / ((B.z - A.z) || 1), 0, 1);
-  const L = (a, c) => a + (c - a) * t;
-  const rx = L(A.rx, B.rx) + grow, ry = L(A.ry ?? A.rx, B.ry ?? B.rx) + grow;
-  return [L(A.x || 0, B.x || 0) + rx * Math.cos(th), L(A.y || 0, B.y || 0) + ry * Math.sin(th), z];
 }
 
 /** Ellipsoid centred at (cx,cy,cz) as a pole-to-pole loft along Z (rings are cross-sections). */

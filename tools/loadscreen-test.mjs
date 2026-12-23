@@ -1,7 +1,7 @@
 // The loading screen between worlds (src/game/loadscreen.js), in the running game: a trip to another world shows the sky of the place he is going to with the hero gliding over it and the gems he found
 // arcing into an open chest, the treasure counting up; it stays long enough for the gems to be seen, goes to white, and the new world arrives. Played with the real loop (the page runs itself).
 //   node tools/loadscreen-test.mjs      (needs the dev server on :5173, GV_HMR=0 recommended)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 
 const base = process.env.GV_URL || 'http://127.0.0.1:5173/';
 const PROGRESS_KEY = 'gloaming-vale/progress/v1';

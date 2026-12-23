@@ -5,7 +5,7 @@
 //   (needs the dev server on :5173; GV_URL=http://127.0.0.1:PORT/ tests another server)
 // --ending also plays what follows: the dialogue clicked through, the credits skipped, the results, free roam in the Court. Exit code 1 when the fight is not won (or when it was meant not to be: --ram off,
 // --flame off and --idle are the fights that must NOT be won: then 1 means that it WAS).
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

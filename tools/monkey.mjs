@@ -1,7 +1,7 @@
 // Monkey test: random inputs (move, jump, glide, fire, charge) from many start points with the real game loop, looking for
 // exceptions, NaNs, players escaping the world and camera glitches.   node tools/monkey.mjs [runs=8] [seconds=90]
 // GV_QUERY picks the world ("?skip=1" is Gloaming Vale, "?world=home&skip=1" is Dawnhaven); GV_URL=file:///.../docs/index.html tests a built file.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 

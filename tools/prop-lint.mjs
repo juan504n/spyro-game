@@ -19,7 +19,7 @@ const variants = [
 let problems = 0;
 for (const name of names) {
   const e = PROPS[name];
-  if (!e) { console.log('unknown', name); continue; }
+  if (!e) { problems++; console.log(`${name}: there is no such prop`); continue; }
   variants.forEach((v, vi) => {
     const kit = new Kit({ assets: null, lighting, grid });
     const params = { ...(e.defaults || {}), x: 0, z: 0, ax: -6, az: 0, bx: 6, bz: 5, dx: 8, dz: 4, rise: 3, ...v };

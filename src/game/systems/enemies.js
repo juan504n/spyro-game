@@ -6,7 +6,7 @@
 // The others (foes/: the Slinger, the Ramhog, the Dustmole, the Lidwarden, the Fusepup, the Dusk Moth, the Smokecaller, the Pilferling) have a brain of their own, a pure state machine that is
 // stepped with the hero and says what happens as events (foes/index.js); what the hero's attacks do to each is the table of foes/ (hitsOn), and how it shows is systems/foefx.js.
 import { makeModel } from '../models/fallback.js';
-import { KINDS, kindOf, BRAINS, hitsOn, poseOf, stepFoe, explode, summonOf, mannerIdle, mannerPose, hasManners } from '../foes/index.js';
+import { KINDS, kindOf, BRAINS, hitsOn, poseOf, stepFoe, explode, summonOf, mannerIdle, mannerPose, hasManners, endManner } from '../foes/index.js';
 import { FoeFx } from './foefx.js';
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -21,7 +21,7 @@ export class EnemySystem {
     this.ctx = {                                              // (what a foe's brain is stepped with: foes/core.js)
       hero: { x: 0, y: 0, z: 0, r: 0.55, dead: false, ram: false, vx: 0, vz: 0 },
       rng: Math.random,
-      floorAt: (x, z) => this.game.collision.heightAt(x, z),
+      floorAt: (x, z) => this._floorAt(x, z),
       move: (e, vx, vz, dt) => this._step(e, vx, vz, dt),
       emit: (type, d) => this._on(type, d),
       dismiss: (m) => this.dismiss(m),
@@ -30,6 +30,14 @@ export class EnemySystem {
       others: (e, r) => this.list.filter((o) => o !== e && o.active !== false && Math.hypot(o.x - e.x, o.z - e.z) < r),          // (the foes near one: for what idle foes do together, foes/manner.js)
     };
     for (const s of spawns) this.list.push(this._make(s));
+  }
+
+  /** The ground under (x, z) for the brain that is thinking. A foe that flies has under it what the hero would stand on there (a slab, a deck), and over a chasm the height he fights at: it does not dive to the bottom of the sky. */
+  _floorAt(x, z) {
+    const g = this.game, e = this._cur;
+    if (!e || !e.K.flies) return g.collision.heightAt(x, z);
+    const y = g.collision.support(x, z, Math.max(e.y, g.player.y), 0.5).y;
+    return e.y - y > 14 ? g.player.y : y;
   }
 
   /** A Snuffer comes into the world while it plays (the helpers the Guardian calls out of his floor, systems/boss.js; the Snuffers a Smokecaller calls): `s` as in the constructor; `s.wild` makes him chase from the first step and never go home. Returns it. */
@@ -127,7 +135,7 @@ export class EnemySystem {
     g.audio?.sfx('snuffer_hurt', { vol: 0.9 });
     if (kind === 'charge') g.cam.shake(0.25, 0.2);
     if (e.hp <= 0) { this.kill(e); return; }
-    e.state = 'hurt'; e.st = e.stun;
+    endManner(e); e.state = 'hurt'; e.st = e.stun;
   }
 
   /** A Snuffer that is simply gone (the Guardian's helpers when the lantern is lit, or the hero is set back; what a Smokecaller called, when it falls): a puff, no gems, no butterfly, not counted as beaten. */
@@ -169,7 +177,7 @@ export class EnemySystem {
       e.active = dp < 110 || e.state === 'dead';
       e.model.root.visible = dp < 150;
       if (!e.active) continue;
-      e.t += dt;
+      if (!e.B || e.state === 'dead') e.t += dt;                  // (a brain keeps its own time: foes/*.js step)
       e.flameCd = Math.max(0, e.flameCd - dt); e.chargeCd = Math.max(0, e.chargeCd - dt); e.clangCd = Math.max(0, e.clangCd - dt);
       e.hurt = Math.max(0, e.hurt - dt * 3); e.exclaimT = Math.max(0, e.exclaimT - dt);
       e.alertIcon.visible = e.exclaimT > 0;
@@ -179,7 +187,7 @@ export class EnemySystem {
       if (e.state === 'dead') {
         e.dead += dt / 0.7;
         e.vx *= Math.exp(-4 * dt); e.vz *= Math.exp(-4 * dt);
-        if (e.K.flies) e.y = Math.max(game.collision.heightAt(e.x, e.z), e.y - 8 * dt);                // (a Dusk Moth that is hit falls)
+        if (e.K.flies) e.y = Math.max(game.collision.support(e.x, e.z, e.y, 0.5).y, e.y - 8 * dt);                // (a Dusk Moth that is hit falls)
         if (e.dead >= 1) { this._remove(e, i); continue; }
         if (e.dead > 0.45 && !e.poofed) { e.poofed = true; game.fx.puff(e.x, e.y + 1.0, e.z, 1.2); this._drops(e); }
         e.model.root.position.y = e.y;
@@ -203,7 +211,7 @@ export class EnemySystem {
           if (e.shell > 0) {
             // the ice turns the ram away, and the Rimeling slides
             this._ring(e, p, 'ram');
-            e.vx = Math.sin(p.yaw) * 9; e.vz = Math.cos(p.yaw) * 9; e.state = 'hurt'; e.st = 0.35; e.struck = false;
+            e.vx = Math.sin(p.yaw) * 9; e.vz = Math.cos(p.yaw) * 9; endManner(e); e.state = 'hurt'; e.st = 0.35; e.struck = false;
           } else if (e.V.spiked) {
             // ouch: ramming a thorn-back
             game.playerHurt(e.x, e.z);
@@ -397,7 +405,7 @@ export class EnemySystem {
       case 'alert': if (e) e.exclaimT = 0.9; break;
       case 'hurt': g.playerHurt(d.x, d.z); return;
       case 'summon': {
-        const m = this.add({ x: d.x, z: d.z, variant: summonOf(g.realm && g.realm.id), wild: true });           // (what a caller calls is one of the world's own: foes/roster.js)
+        const m = this.add({ x: d.x, z: d.z, variant: summonOf(g.realm && g.realm.id), wild: true, noGems: true });           // (what a caller calls is one of the world's own: foes/roster.js. It pays nothing: it is not in the realm's count, and there is no end to them)
         if (e && e.minions) e.minions.push(m);
         break;
       }

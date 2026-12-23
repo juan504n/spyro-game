@@ -5,6 +5,7 @@
 // Pose contract (all optional): { speed, attack 0..1, raise 0..1, vent 0|1, wounds 0..3, stun, alert, hurt 0..1, dead 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, bar, triF, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const SLAG = [0.24, 0.2, 0.22], SLAG_HI = [0.46, 0.38, 0.38], SLAG_LO = [0.12, 0.1, 0.13], IRON = [0.5, 0.46, 0.5], IRON_HI = [0.76, 0.7, 0.68], FIRE = [1.0, 0.55, 0.12], FIRE_HI = [1.0, 0.86, 0.4], FIRE_LO = [0.9, 0.25, 0.05];
 
@@ -117,7 +118,7 @@ export function createSlagbrute(assets, opts) {
     S.hurt = damp(S.hurt, clamp(pose.hurt || 0), 30, dt);
     S.alert = damp(S.alert, clamp(pose.alert || 0), 12, dt);
     S.wounds = damp(S.wounds, clamp(pose.wounds || 0, 0, 3), 8, dt);
-    const t = S.time, ph = t * 3.2 * (0.3 + S.move), w = S.wounds;
+    const t = S.time, ph = phaseOf(S, 'gait', t, 3.2 * (0.3 + S.move)), w = S.wounds;
     // the walk: heavy, slow, the whole torso rolls; the raise: both fists over the head; the slam (attack 0.6+): fists to the ground and the torso bowed
     const up = sstep(0, 1, S.raise), slam = sstep(0.55, 0.8, S.attack);
     hips.position.y = 1.15 + Math.abs(Math.sin(ph)) * 0.09 * S.move - 0.28 * slam - 0.08 * S.stun;

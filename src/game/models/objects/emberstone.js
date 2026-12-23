@@ -9,6 +9,7 @@ import { vgrad } from '../../../engine/builder.js';
 import { U } from '../../../engine/materials.js';
 import { Rig, setMul, setAlpha } from './common.js';
 import { TAU, flatRot, litBuilder, latheUV, strut, lerp, damp, clamp, smooth } from './geo.js';
+import { phaseOf } from '../phase.js';
 
 // vertical layout (unscaled metres)
 const Y = { plinth: 0.7, top: 2.5 };
@@ -164,7 +165,7 @@ export function createEmberstone(assets, opts = {}) {
     setAlpha(mRuneGlow, k * (0.75 + 0.25 * pulse) * dim);
     mRuneGlow.uniforms.uColorMul.value.setRGB(1.0, 0.55, 0.2);
     mRuneGlow.visible = k > 0.001;
-    runeSpin.rotation.y = -t * 0.3 * k;
+    runeSpin.rotation.y = -phaseOf(st, 'rune', t, 0.3 * k);
     setAlpha(mHoop, k * (0.5 + 0.2 * pulse) * dim);
     mHoop.uniforms.uColorMul.value.setRGB(1.0, 0.5, 0.16);
     hoop.rotation.y = t * 0.45;
