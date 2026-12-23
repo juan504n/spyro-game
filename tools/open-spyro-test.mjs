@@ -246,7 +246,7 @@ async function run(files, label, { expectRemembered = false, context = null, gfx
     await page.click('#play-remembered');
   } else {
     await page.setInputFiles('#file', files.map((f) => path.join(tmp, f)));
-    await page.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent), null, { timeout: 30000 });
+    await page.waitForFunction(() => { const v = document.getElementById('verdict').textContent.trim(); return v && !/Reading/.test(v); }, null, { timeout: 30000 });          // (empty: it has not begun to read yet)
     const verdict = await page.textContent('#verdict');
     check(/modified/.test(verdict) && /SCUS_942\.28/.test(verdict), `${label}: verdict says a modified SCUS_942.28 (“${verdict.slice(0, 70)}…”)`);
     await page.click('#play');
@@ -286,7 +286,7 @@ await (await run(['TestDisc.bin', 'TestDisc.cue'], 'HD 2x + 60 fps', { gfx: { lo
   await page.goto(url);
   await page.check('#fps60');
   await page.setInputFiles('#file', path.join(tmp, 'Other.bin'));
-  await page.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => { const v = document.getElementById('verdict').textContent.trim(); return v && !/Reading/.test(v); }, null, { timeout: 30000 });
   await page.click('#play');
   await page.waitForSelector('#fps-note', { state: 'visible', timeout: 10000 });
   check(/differs/.test(await page.textContent('#fps-note')) && !(await page.evaluate(() => document.body.classList.contains('playing'))), '60 fps refuses a disc whose code differs, and says why');
@@ -298,7 +298,7 @@ await (await run(['TestDisc.bin', 'TestDisc.cue'], 'HD 2x + 60 fps', { gfx: { lo
   const page = await browser.newPage();
   await page.goto(`http://open-spyro.test:${port}/open-spyro/`);
   await page.setInputFiles('#file', path.join(tmp, 'TestDisc.bin'));
-  await page.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => { const v = document.getElementById('verdict').textContent.trim(); return v && !/Reading/.test(v); }, null, { timeout: 30000 });
   check(/over https/.test(await page.textContent('#verdict')), 'plain http: the verdict names the boot executable and asks for https to compare it');
   await page.close();
 }

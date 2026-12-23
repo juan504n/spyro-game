@@ -1,7 +1,7 @@
 name: test
 on:
   push:
-    branches: [main, master]
+    branches: [main, claude/elegant-curie-kfug6k]     # (the second is the default branch of the repository today)
   pull_request:
   workflow_dispatch:
 permissions:

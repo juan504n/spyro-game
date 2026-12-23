@@ -57,6 +57,8 @@ for (const id of WORLDS) {
     for (const p of places) {
       await ev(async (key) => { const { findPlace } = await import('/src/game/travel.js'); window.__app.warpTo(findPlace(key)); }, p.key);
       await settle();
+      // (the foes are sent away first, as below: a Dusk Moth or a siege's Snuffer strikes a hero who stands still the moment the three seconds of grace are over, and this is about where he is put, not about the fight he is put into)
+      await ev(() => { const g = window.__game; for (const e of g.enemies.list.slice()) g.enemies._remove(e, g.enemies.list.indexOf(e)); g.player.health = Math.max(g.player.health, 3); });
       await ff(2);                                                    // (two seconds of standing there)
       // (a place on the stack of a course of rings that is not flown yet is one the gust comes to: after 1.6 s he is carried to the ledge, and it is there that he stands when the ride is over)
       const land = await ev(() => (window.__game.trials ? window.__game.trials.list.filter((q) => q.t.kind === 'rings' && !q.done).map((q) => ({ pad: [q.t.x, 0, q.t.z], at: [q.t.land.x, 0, q.t.land.z], r: q.t.land.r })) : []));

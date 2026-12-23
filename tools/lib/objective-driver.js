@@ -107,6 +107,7 @@
     },
     // a herd: get behind the crab that is farthest from the pen and push it on
     herd(O, o) {
+      let boxed = 0;                                                                          // (since when he has stood where no way on looks safe)
       const r = drive((s) => {
         const h = s.hero, left = O.crabs.filter((c) => !c.penned);
         if (!left.length) return { dx: 0, dz: 0, mag: 0 };
@@ -137,6 +138,9 @@
           for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, 3.1]) { const a = hp + off; if (solid(a, 1.4) && solid(a, 2.8)) { ax = Math.sin(a); az = Math.cos(a); found = true; break; } }
         }
         if (!found && !h.grounded) { ax = dx; az = dz; }                                       // (in the air: no choice)
+        // (thrown down on the face of the cliff, where no way is safe: after a second he leaps off it towards the pen, as a player does, and whatever comes of that is better than standing there)
+        if (found) boxed = 0; else if (!boxed) boxed = s.t || 1e-3;
+        if (!found && s.t - boxed > 1) { const [px, pz] = dirTo(h, pen); return { dx: px, dz: pz, mag: 1, jump: Math.floor(s.t * 2) % 2 === 0 }; }
         window.__hd = { found, want: +want.toFixed(2), tgt: [Math.round(tgt.x), Math.round(tgt.z)], far: Math.round(far), behind };
         return { dx: ax, dz: az, mag: !found && h.grounded ? 0 : behind && far < 7 ? 0.45 : 1 };
       }, () => O.done, o.T ?? 400);
