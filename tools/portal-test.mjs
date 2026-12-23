@@ -36,8 +36,10 @@ const arrived = async (realm) => {
 /** what is on the GPU: everything the scene draws is uploaded once first (a geometry or a texture only goes up when it is first drawn, so the count would otherwise depend on where the camera happened to look) */
 const memory = () => ev(() => {
   const g = window.__game, r = g.gfx.renderer, culled = [], root = g.counter.root, shown = root.visible;
-  g.scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+  const idle = [];
+  g.scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } if (/^fx:/.test(o.name) && !o.visible) { idle.push(o); o.visible = true; } });          // (a batch of particles is hidden, and not on the GPU, until its first leaf or feather flies: that is chance, not a leak)
   r.render(g.scene, g.camera);
+  for (const o of idle) o.visible = false;
   root.visible = true; r.render(g.overlay.scene, g.overlay.camera); root.visible = shown;          // (the gem counter's numerals go up when it first shows)
   for (const o of culled) o.frustumCulled = true;
   const m = r.info.memory, uniq = (root) => { const set = new Set(); root.traverse((o) => { if (o.geometry) set.add(o.geometry); }); return set.size; };
