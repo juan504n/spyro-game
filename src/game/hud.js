@@ -1,14 +1,10 @@
 // THE HUD: what plays over the game, drawn on the UI layer (engine/uilayer.js) at the window's own resolution, in a layout space 720 dp high: translucent glass panels, thin light borders, slim pill
-// gauges, a clean sans type. (The menus, the title and the end screens are the retro pixel HUD still: engine/textures/ui.js.) The gems and Sparx's health are not here while playing: they are on the
+// gauges, a clean sans type. (The intro's captions and the credits are the retro pixel HUD still: engine/textures/font.js.) The gems and Sparx's health are not here while playing: they are on the
 // pause screen's card (and the gems pop up in 3D when picked up: gemcounter.js); what stays is what the hero is doing now - the realm's task, the trial, the tide, the Guardian - and the words the game says.
-import { drawText } from '../engine/textures/font.js';
-import { generateUI, drawBar } from '../engine/textures/ui.js';
+import { generateUI } from '../engine/textures/ui.js';
 import { tideDir } from './realm/tide.js';
 import { T, font, clamp01, ease, rr, panel, gauge, txt, measure, wrap, gemIcon, sparxIcon, flameIcon } from '../engine/uikit.js';
 import { touchClear } from './menu.js';
-
-const GOLD = ['#fff4b0', '#ffc03c', '#e07818'];
-const INK = '#120c1c';
 
 export class Hud {
   constructor(game) {
@@ -268,13 +264,5 @@ export class Hud {
       const tx = x + bw - 40, ty = y + bh - 26;
       c.save(); c.fillStyle = T.gold1; c.beginPath(); c.moveTo(tx - 8, ty - 5); c.lineTo(tx + 8, ty - 5); c.lineTo(tx, ty + 6); c.closePath(); c.fill(); c.restore();
     }
-  }
-
-  /** Boot / loading bar (the retro overlay: nothing else is drawn yet). */
-  static drawLoading(pix, frac, label = 'LOADING') {
-    const W = pix.w, H = pix.h;
-    pix.rect(0, 0, W, H, '#000000');
-    drawText(pix, label, W >> 1, (H >> 1) - 22, { style: 'grad', scale: 2, align: 'center', colors: GOLD, outlineColor: INK });
-    drawBar(pix, (W >> 1) - 60, (H >> 1) + 2, 120, 10, frac);
   }
 }

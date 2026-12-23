@@ -10,21 +10,19 @@ import { TRAVEL, heroSpot } from './travel.js';
 import { WARD_RADIUS } from './level.js';
 import { Menu, touchClear } from './menu.js';
 import { CAM_MODES } from './camera.js';
-import { Hud } from './hud.js';
 import { DebugHud } from './debug.js';
 import { introShot, finaleShot, gateShot, makeOpening } from './cinematics.js';
 import { LoadScreen } from './loadscreen.js';
-import { makeTitleArt, drawLogo, drawPressStart, drawDusk, ditherOut, OPEN } from './titlescreen.js';
+import { drawTitle, drawDusk, OPEN } from './titlescreen.js';
 import { SPEECH, creditsLines, lineHeight, endingShot } from './ending.js';
 import { drawPanel } from '../engine/textures/ui.js';
-import { T, rr, panel, txt, measure } from '../engine/uikit.js';
+import { T, rr, panel, txt, measure, uiScale } from '../engine/uikit.js';
 import { drawText } from '../engine/textures/font.js';
 import { U, setTextureHD } from '../engine/materials.js';
 import { HD } from '../engine/textures/hd/index.js';
 import { fatal, explain } from '../engine/fatal.js';
 
 const GOLD = ['#fff4b0', '#ffc03c', '#e07818'];
-const LILAC = ['#f4eeff', '#b8a8e8'];
 const INK = '#120c1c';
 /** seconds the hero blinks untouchable after the TRAVEL menu has brought him somewhere (as after a respawn): a Snuffer that notices him as he arrives does not get a free hit */
 const WARP_GRACE = 3;
@@ -76,7 +74,7 @@ class App {
     this.t = 0;
     this.game = null;
     this.audio = null;
-    this.art = null;                         // the title screen's pictures (titlescreen.js)
+    this.titleK = 1;                         // how much of the title is there (0: it has made way for the menu over it)
     this.openT = 0;                          // seconds into the title's opening: Spyro flies in, lands, the logo drops (cinematics.js makeOpening)
     this.opening = null;
     this.audioReady = false;
@@ -103,7 +101,6 @@ class App {
     const first = REALMS[q.get('world')] ? q.get('world') : 'gloaming';          // (?world=home, ?world=frostbloom ...: any world of the game by its id)
     const game = await this._build(first, null);
     this._adopt(game);
-    try { this.art = makeTitleArt(); } catch (e) { console.warn('title art failed', e); }
     window.__app = this;
 
     if (q.has('day') && game.realm.day === null) { game.day = game.dayTarget = parseFloat(q.get('day')); }
@@ -475,17 +472,27 @@ class App {
     try {
       const g = this.game, dest = REALMS[id], st = g.stats || {};
       const homeBound = dest.kind === 'homeworld' && from && g.realm.kind !== 'homeworld';
-      const total = Object.values(this.progress.realms || {}).reduce((n, r) => n + ((r && r.gems) | 0), 0);
       return new LoadScreen(this.assets, this.gfx, {
-        title: homeBound ? 'RETURNING HOME...' : `ENTERING ${dest.name}...`,
-        treasure: from ? Math.max(0, (st.gems | 0) - (g.kept | 0)) : 0, total, env: dest.level && dest.level.environment,
+        title: homeBound ? 'RETURNING HOME' : `ENTERING ${dest.name}`,
+        treasure: from ? Math.max(0, (st.gems | 0) - (g.kept | 0)) : 0, total: this._savedGems(), env: dest.level && dest.level.environment,
         restored: dest.kind === 'realm' && from === 'home' && !!(this.progress.realms[id] && this.progress.realms[id].done), audio: this.audio,
       });
     } catch (e) { console.warn('loading screen failed', e); return null; }
   }
 
+  /** all the gems he has saved: the best count of every realm */
+  _savedGems() { return Object.values(this.progress.realms || {}).reduce((n, r) => n + ((r && r.gems) | 0), 0); }
+
+  /** the picture of a world being built when nothing of the game is there to draw: the dusk and its five lanterns (`alpha`: it clears away over the title) */
+  _drawDusk(frac, label, alpha = 1) {
+    const ui = this.gfx.ui, c = ui.get();
+    if (!c) return;
+    ui.used = true;
+    drawDusk(c, frac, this.t, { W: ui.W, s: uiScale(this.gfx.frameCss().unit), pxPerDp: ui.k, label, alpha });
+  }
+
   _updateTravel(dt) {
-    const tr = this.travel, gfx = this.gfx;
+    const tr = this.travel;
     this._syncTouchUI();
     if (tr.phase === 'out') {
       const g = this.game, input = g.input;
@@ -499,7 +506,7 @@ class App {
         else { tr.phase = 'load'; tr.ls = this._makeLoadScreen(tr.id, tr.from); this._swap(tr); }          // (blank white: the sky is painted, the models made and every shader of the loading screen compiled now, where no one sees the stall)
       }
     } else if (tr.ls) tr.ls.update(dt, this.load);
-    else Hud.drawLoading(gfx.hud, this.load.frac, this.load.label);
+    else this._drawDusk(this.load.frac, this.load.label);
   }
 
   /** Replace the world on screen with another: free the old one's GPU memory first (the heaviest thing there is), build the new one, and arrive in it. */
@@ -884,10 +891,9 @@ class App {
 
   update(dt) {
     this.t += dt;
-    const gfx = this.gfx;
     if (this.state === 'loading') {
       this._syncTouchUI();
-      drawDusk(gfx.hud, this.load.frac, this.t);          // (the first start: a dusk and five lanterns that light as the world is built, not a bar on black)
+      this._drawDusk(this.load.frac, this.load.label);          // (the first start: a dusk and five lanterns that light as the world is built, not a bar on black)
       return;
     }
     if (this.state === 'traveling') { this._updateTravel(dt); return; }
@@ -896,7 +902,8 @@ class App {
     input.poll();
     const snap = input.snapshot();       // UI-level presses, captured before the sim consumes them
     if (snap.debug) this.cycleDebug();
-    input.menuOpen = this.menu.active;
+    const hot = this.state === 'title' ? this._titleHot() : -1;          // (which of the title's prompts the mouse is on)
+    input.menuOpen = this.menu.active || hot === 1;                     // (a click on the title's MENU does not capture the mouse: the menu needs it)
     this._syncTouchUI();
     this.debug?.update(dt);
     // menus swallow input and freeze the sim
@@ -913,14 +920,17 @@ class App {
     switch (this.state) {
       case 'title': {
         if (!this.openHold) this.openT += Math.min(dt, 0.1);          // (openHold: a tool holds the opening at a moment to look at it)
-        this._drawTitle();
-        const go = this.t >= (this.startOkAt || 0), pressed = snap.confirm || snap.jump || snap.flame || (input.lastDevice === 'touch' && input.takeAnyKey());
+        this.titleK = Math.min(1, this.titleK + dt * 5);
+        this._drawTitle(hot);
+        const P = input.ptr, onMenu = hot === 1 && (input.mouseDown || P.tap), openMenu = snap.pause || (onMenu && P.tap);
+        const go = this.t >= (this.startOkAt || 0), pressed = !onMenu && (snap.confirm || snap.jump || snap.flame || (input.lastDevice === 'touch' && input.takeAnyKey()));
         if (go && pressed) {
           if (this.openT >= OPEN.pressAt) this.startIntro();
-          else { this.openT = OPEN.pressAt; this.startOkAt = this.t + 0.35; }        // (a press before "press start" comes up brings it up: the flight is skipped, the game does not start)
+          else { this.openT = OPEN.pressAt; this.startOkAt = this.t + 0.35; }        // (a press before the keys come up brings them up: the flight is skipped, the game does not start)
         }
-        else if (snap.pause) { this.menu.open(this.titlePage()); this.state = 'title-options'; }
+        else if (openMenu) { input.releasePointer(); this.menu.open(this.titlePage()); this.state = 'title-options'; }
         else if (!go) input.takeAnyKey();
+        P.tap = false;                                                   // (a click that was not on a prompt is over: it is not kept for later)
         break;
       }
       case 'title-options': {
@@ -928,7 +938,8 @@ class App {
         this.menu.update(dt, input, snap);
         input.takeAnyKey();                                               // (taps on the menu's rows are not "tap to start": the title must not see them once the menu closes)
         if (this.state !== 'title-options') break;                        // (PLAY was picked: the intro has begun)
-        this._drawTitle(true);
+        this.titleK = Math.max(0, this.titleK - dt * 6);
+        this._drawTitle();
         this._drawMenus();
         if (!this.menu.active) { this.state = 'title'; this.startOkAt = this.t + 0.35; }      // (the tap that closed it does not start the game either)
         break;
@@ -968,22 +979,28 @@ class App {
     this.menu.draw(pix);
   }
 
-  _drawTitle(dim = false) {
-    const pix = this.gfx.hud, W = pix.w, H = pix.h, art = this.art, t = this.openT;
-    const touch = !!this.game.input.touch || this.game.input.lastDevice === 'touch';
-    const pad = this.game.input.lastDevice === 'pad';
-    // the picture of the first start dissolves into the Vale (a dither wipe over the first 0.7 s, while the 3D fades up from black)
-    if (t < 0.7) { drawDusk(pix, 1, this.t); ditherOut(pix, t / 0.7); }
-    if (!art) return;
-    // (the ring behind the logo is taller than the letters: it needs room above them, and on a touch screen the MENU button sits at the top centre)
-    const room = Math.round((art.ring.h - art.spyro.h) / 2) + 3;
-    const top = touch ? Math.max(room, touchClear(this.gfx.frameCss()) + 2) : room;       // (on a touch screen the letters start below the button; the ring may pass behind it)
-    const bob = t > OPEN.logoAt + OPEN.logoDur ? Math.round(Math.sin(this.t * 1.6) * 1) : 0;
-    const { bottom } = drawLogo(pix, art, t, top, bob);
-    if (t > OPEN.subAt + 0.6) drawText(pix, 'A LANTERN KEEPERS DLC REALM', W >> 1, bottom + 3, { style: 'grad', align: 'center', colors: LILAC, outlineColor: INK });
-    if (dim) return;                                       // (a menu is open over the title: its own footer lives down here)
-    drawPressStart(pix, touch ? 'tap to start' : pad ? 'press a' : 'press start', t, H - 38);
-    if (t > OPEN.subAt) drawText(pix, touch ? 'TAP MENU FOR OPTIONS' : pad ? 'START: MENU' : 'ENTER OR CLICK     ESC: MENU', W >> 1, H - 12, { style: 'outline', align: 'center', color: '#c8bce8', outlineColor: INK });
+  /** the title (titlescreen.js) as it is now: the dusk of the first start clears away from it, and it makes way for the menu */
+  _drawTitle(hot = -1) {
+    if (this.openT < 0.7) this._drawDusk(1, '', 1 - this.openT / 0.7);
+    const ui = this.gfx.ui, c = ui.get();
+    if (!c) return;
+    ui.used = true;
+    const input = this.game.input, touch = !!input.touch || input.lastDevice === 'touch', pad = input.lastDevice === 'pad', f = this.gfx.frameCss();
+    const realms = realmsDone(this.progress), gems = this._savedGems();
+    this.titleAt = drawTitle(c, {
+      W: ui.W, s: uiScale(f.unit), pxPerDp: ui.k, clock: this.t, hot, name: 'GLOAMING VALE',
+      clear: touch ? touchClear(f) * 3 : 0,                                       // (three dp to a HUD line; on a touch screen the MENU button may sit at the top centre)
+      keys: touch ? [[null, 'TAP TO PLAY']] : pad ? [['A', 'PLAY'], ['START', 'MENU']] : [['ENTER', 'PLAY'], ['ESC', 'MENU']],
+      saved: realms > 0 || gems > 0, realms, realmsTotal: DOORS.filter((d) => d.target).length, gems,
+    }, this.openT, this.titleK);
+  }
+
+  /** the title's prompt under the mouse: 0 (PLAY), 1 (MENU) or -1 */
+  _titleHot() {
+    const input = this.game.input, P = input.ptr;
+    if (!this.titleAt || this.openT < OPEN.pressAt || input.touch || input.lastDevice !== 'keyboard' || P.x < 0) return -1;
+    const [x, y] = this.menu._toInternal(P.x, P.y).map((v) => v * 3);              // (HUD lines to dp)
+    return this.titleAt.prompts.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
   }
 
   _drawIntro() {

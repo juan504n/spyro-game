@@ -1,4 +1,4 @@
-// HUD / menu art for Gloaming Vale: icons, PS1-style panels, segmented bars and the title logotype.
+// HUD / menu art for Gloaming Vale: icons, PS1-style panels, segmented bars and a pixel logotype (the title's is src/game/logo.js now; this one is kept for tools/sprite-sheet.mjs).
 // Everything is drawn in code into Pix buffers (1-bit alpha, DOM-free, deterministic).
 import { Pix, rgb, ditherPick } from './pix.js';
 import { drawText, measureText } from './font.js';

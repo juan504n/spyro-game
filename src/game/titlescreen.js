@@ -1,218 +1,194 @@
-// The first minutes of the game, drawn in code (nothing here is taken from any game): the dusk picture shown while the world is built, the logo of the title screen and the timing of its opening.
+// The first minutes of the game, drawn in code (nothing here is taken from any game): the dusk shown while the first world is built, and the title screen with the timing of its opening.
 //
-// The title screen is inspired by how the PlayStation games of the genre open: a hero who comes into the scene and lands, a chunky logotype in the hero's own colours (a purple with a gold outline)
-// over a ring of chrome, a second line under it that drips, and a small lower-case "press start" at the bottom. Everything is made of Pix, the same 1-bit-alpha buffers as the rest of the HUD.
-import { Pix, ditherPick } from '../engine/textures/pix.js';
-import { drawText } from '../engine/textures/font.js';
-import { makeLogo } from '../engine/textures/ui.js';
+// The title opens as the PlayStation games of the genre do: a hero comes into the scene and lands, and the logo drops in. The logo (logo.js) is the one loud thing on it; everything else is the UI kit's
+// (engine/uikit.js), as in the HUD and the menus: the gold name of the realm over its thin rule, and pills of glass for the keys. All of it is drawn on the UI layer, in dp (720 high, `W` wide).
+import { T, clamp01, txt, rule, bloom, prompt, promptWidth, gemIcon, flameIcon, measure, loadLine } from '../engine/uikit.js';
+import { LOGO, O_GLASS, logoPicture } from './logo.js';
 
-const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const ease = (t) => t * t * (3 - 2 * t);
 
-/** the seconds of the opening, from the moment the world is built: Spyro glides in, lands, the logo drops, "press start" comes up */
+/** the seconds of the opening, from the moment the world is built: Spyro glides in, lands, the logo drops, its lantern lights, the keys come up */
 export const OPEN = {
   fly: 6.6,           // touches the ground
   logoAt: 4.8,        // the logo starts to drop in
   logoDur: 1.1,
-  subAt: 5.8,         // the second line, under it
+  subAt: 5.8,         // the name of the realm, under it
+  flameAt: 6.7,       // the lantern in the logo is lit (as he lands)
   cheerAt: 7.4,       // he cheers once he has landed
   cheerDur: 1.3,
-  pressAt: 8.8,       // "press start" and the keys that start the game
+  pressAt: 8.8,       // the keys that start the game
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// The logo
+// The title
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * The plate of the logo: a ring of chrome (light on the upper left, dark underneath, a bright rim) round a SOLID dark plate that the letters stand on, as the metal-rimmed plaque behind the
- * logo of the old title screens (here, a made-up one). The shape is a squircle (a superellipse), not an ellipse, so that the corners of a wide word lie on the plate and not over the rim.
- * `thick` is the width of the ring in pixels.
+ * Where everything on the title stands, in dp. o: { W (the picture's width), s (uiScale), clear (dp at the top that belong to something else: the touch MENU button), keys: [[key, label], [key, label]] (what
+ * starts the game, and what opens the menu: none on a touch screen, which has a button for it) }.
  */
-function chromePlate(w, h, thick) {
-  const p = new Pix(w, h);
-  const cx = w / 2, cy = h / 2, P = 3.4;
-  const bands = ['#2a2640', '#5a5878', '#9a98b8', '#d8d8ec', '#ffffff', '#c4c4dc', '#7c7a9c', '#403c5c'];
-  const plate = ['#2c1666', '#241258', '#1c0c46', '#140836'];                          // (solid violet, a little lighter at the top)
-  const norm = (dx, dy, rx, ry) => (Math.abs(dx / rx) ** P + Math.abs(dy / ry) ** P) ** (1 / P);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-      const d = norm(dx, dy, w / 2 - 1, h / 2 - 1);
-      if (d > 1) continue;
-      const di = norm(dx, dy, w / 2 - 1 - thick, h / 2 - 1 - thick);
-      if (di <= 1) { p.set(x, y, ditherPick(plate, clamp((y / h) * 1.15 - 0.05), x, y)); continue; }
-      // across the band (0 outside .. 1 inside) and round the ring: the highlight sits on the upper left
-      const across = clamp((1 - d) / (1 - norm(dx, dy, w / 2 - 1, h / 2 - 1) + (di - d) + 1e-6)), ang = Math.atan2(dy, dx);
-      const light = 0.5 + 0.5 * Math.cos(ang + 2.4), s = Math.sin(across * Math.PI);
-      p.set(x, y, ditherPick(bands, clamp(0.1 + 0.45 * s + 0.45 * light * s ** 0.7 - 0.12 * (1 - across)), x, y));
-    }
-  }
-  return p;
+export function titleLayout(c, o) {
+  const { W, s } = o, y = Math.max(26, o.clear || 0);
+  const w = Math.min(W * 0.6, 640, (o.clear || 0) > 60 ? 520 : 1e9), k = w / LOGO.w, h = LOGO.h * k;
+  const sub = { size: Math.round(w * 0.066), y: y + h + w * 0.05 };
+  const ph = 46 * s, gap = 14 * s, py = 720 - 30 - ph;
+  const ws = o.keys.map(([key, label]) => promptWidth(c, key, label, s));
+  let x = (W - ws.reduce((n, v) => n + v, 0) - gap * (ws.length - 1)) / 2;
+  const prompts = ws.map((pw) => { const r = { x, y: py, w: pw, h: ph }; x += pw + gap; return r; });
+  return { logo: { x: (W - w) / 2, y, w, h, k }, sub, bottom: sub.y + 20, prompts, saved: { y: py + ph / 2 + 6 * s, x0: 36, x1: W - 36, fits: prompts[0].x - 36 > 118 * s } };          // (fits: is there room beside the prompts for a line that can be read? Not in a very small desktop window)
 }
 
-/** drips under a line of text: some of the letters' lowest pixels run down in a thin streak of the fill's colour, ending in a drop */
-function drip(pix, color, seed) {
-  let s = seed >>> 0;
-  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  const out = new Pix(pix.w, pix.h + 14);
-  out.blit(pix, 0, 0);
-  const lowest = new Array(pix.w).fill(-1);
-  for (let x = 0; x < pix.w; x++) for (let y = pix.h - 1; y >= 0; y--) if (pix.data[(y * pix.w + x) * 4 + 3] >= 128) { lowest[x] = y; break; }
-  for (let x = 3; x < pix.w - 3; x += 1) {
-    if (lowest[x] < 0 || lowest[x - 1] < 0 || lowest[x + 1] < 0 || lowest[x + 2] < 0 || rnd() > 0.035) continue;
-    const len = 4 + Math.floor(rnd() * 8), y0 = lowest[x] - 1;
-    for (let k = 0; k < len; k++) { out.set(x, y0 + k, color); out.set(x + 1, y0 + k, color); }
-    for (const [dx, dy] of [[-1, 0], [0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [0, 2], [1, 2]]) out.set(x + dx, y0 + len + dy - 1, color);       // (the drop at the end: a blob wider than the streak)
+/** the logo at time `t` of the opening: it drops in, goes a little past its place and settles; then the flame in its O is lit, and it burns for as long as the title is up (`clock`) */
+export function drawLogo(c, L, t, clock, pxPerDp) {
+  const k = clamp01((t - OPEN.logoAt) / OPEN.logoDur);
+  if (k <= 0) { logoPicture(L.logo.k * pxPerDp); return; }                             // (its picture is made while he is still in the sky, not in the frame it drops)
+  const fall = k < 0.55 ? (k / 0.55) ** 2 : 1 - Math.sin(((k - 0.55) / 0.45) * Math.PI) * 0.12 * (1 - (k - 0.55) / 0.45);
+  const { x, w, h } = L.logo, y = L.logo.y - (1 - fall) * (L.logo.y + h + 20), K = L.logo.k;
+  bloom(c, x + w / 2, y + h * 0.6, w * 0.72, h * 0.95, 0.42 * k);
+  // the lantern's glass, behind the letter: dark until it is lit
+  const gx = x + O_GLASS.x * K, gy = y + O_GLASS.y * K, rx = O_GLASS.rx * K, ry = O_GLASS.ry * K, lit = ease(clamp01((t - OPEN.flameAt) / 0.35)), flare = clamp01(1 - (t - OPEN.flameAt) / 0.9) * lit;
+  c.save();
+  c.beginPath(); c.ellipse(gx, gy, rx + 3, ry + 3, 0, 0, Math.PI * 2);
+  const g = c.createRadialGradient(gx, gy + ry * 0.3, 1, gx, gy, ry * 1.25);
+  g.addColorStop(0, `rgb(${Math.round(30 + 200 * lit)},${Math.round(14 + 90 * lit)},${Math.round(60 - 30 * lit)})`); g.addColorStop(1, `rgb(${Math.round(20 + 70 * lit)},${Math.round(8 + 14 * lit)},${Math.round(48 - 4 * lit)})`);
+  c.fillStyle = g; c.fill();
+  c.restore();
+  if (lit > 0) flameIcon(c, gx, gy + ry * 0.1, rx * 1.55 * lit * (1 + 0.04 * Math.sin(clock * 9) + 0.03 * Math.sin(clock * 23)), true, 0.5 + 0.5 * Math.sin(clock * 5));
+  c.drawImage(logoPicture(K * pxPerDp), x, y, w, h);
+  if (lit > 0) {                                                                       // (its light falls on the letter round it, and flares as it is lit)
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const r = ry * (2.1 + 2.6 * flare), a = 0.26 * lit + 0.5 * flare + 0.04 * Math.sin(clock * 9), q = c.createRadialGradient(gx, gy, 2, gx, gy, r);
+    q.addColorStop(0, `rgba(255,176,70,${Math.max(0, a)})`); q.addColorStop(1, 'rgba(255,120,30,0)');
+    c.fillStyle = q; c.fillRect(gx - r, gy - r, r * 2, r * 2);
+    c.restore();
   }
-  return out;
-}
-
-/** every picture of the title screen, made once */
-export function makeTitleArt() {
-  // SPYRO: fat purple letters, light on top and deep violet at the bottom, with a thick gold outline and a dark shadow under it
-  const spyro = makeLogo(['SPYRO'], { scale: [6], colors: ['#f0dcff', '#b878f4', '#7a34d0', '#4a1a98'], outline: '#ffc93a', shadow: '#1a0c2c', outlineWidth: 4, shadowOffset: 3, letterSpacing: 0.5, wobble: 1, bevel: 1 });
-  // the name of the realm, in the warm colours of the old second line: orange letters, a green outline, and drips
-  const valeFlat = makeLogo(['GLOAMING VALE'], { scale: [3], colors: ['#ffe27a', '#ffa21c', '#f06a14'], outline: '#2c7a26', shadow: '#10200c', outlineWidth: 2, shadowOffset: 2, letterSpacing: 1, wobble: 1 });
-  const vale = drip(valeFlat, '#f08a1c', 7);
-  const ring = chromePlate(Math.round(spyro.w * 1.3), Math.round(spyro.h * 1.8), 7);
-  return { spyro, vale, ring };
 }
 
 /**
- * Draw the logo of the title screen at time `t` seconds into the opening (the caller says when it has finished dropping in: t >= OPEN.logoAt + OPEN.logoDur).
- * Layout: the ring and SPYRO share a centre `cy` near the top of the frame; the second line hangs under them.
+ * The title at time `t` of its opening. o: titleLayout's, and { clock, pxPerDp, hot (the prompt the mouse is over: 0, 1), realms, realmsTotal, gems (what has been saved) }. `alpha`: the whole of it (it makes way for
+ * the menu). Returns the layout, so that the caller can tell what a click lands on.
  */
-export function drawLogo(pix, art, t, top, bob = 0) {
-  const W = pix.w;
-  const k = clamp((t - OPEN.logoAt) / OPEN.logoDur);
-  if (k <= 0) return { bottom: top };
-  // the drop: from above the frame, down past its place, back up, down again (a bounce that settles)
-  const bounce = k < 0.55 ? (k / 0.55) ** 2 : 1 - Math.sin((k - 0.55) / 0.45 * Math.PI) * 0.12 * (1 - (k - 0.55) / 0.45);
-  const y = Math.round(top - (1 - bounce) * (top + art.spyro.h + 10)) + bob;
-  const cy = y + (art.spyro.h >> 1);
-  // the ring sweeps in from the sides (it grows from a line to its full height)
-  const grow = ease(clamp((t - OPEN.logoAt - 0.15) / 0.7));
-  const rh = Math.max(2, Math.round(art.ring.h * grow));
-  const rx = (W - art.ring.w) >> 1;
-  if (grow > 0.02) {
-    for (let j = 0; j < rh; j++) {
-      const sy = Math.floor((j / rh) * art.ring.h), dy = cy - (rh >> 1) + j;
-      for (let i = 0; i < art.ring.w; i++) {
-        const o = (sy * art.ring.w + i) * 4;
-        if (art.ring.data[o + 3] >= 128) pix.set(rx + i, dy, [art.ring.data[o], art.ring.data[o + 1], art.ring.data[o + 2], 255]);
-      }
-    }
-  }
-  pix.blit(art.spyro, (W - art.spyro.w) >> 1, y);
-  // "TM"-style mark of the real thing is not copied: a small star where it would be
-  const sx = ((W + art.spyro.w) >> 1) - 4, sy = y + art.spyro.h - 8;
-  const star = (cx, cyy, c) => { pix.set(cx, cyy, c); pix.set(cx - 1, cyy, c); pix.set(cx + 1, cyy, c); pix.set(cx, cyy - 1, c); pix.set(cx, cyy + 1, c); };
-  if (k >= 1) star(sx, sy, '#fff4b0');
-  let bottom = y + art.spyro.h;
-  const k2 = clamp((t - OPEN.subAt) / 0.5);
+export function drawTitle(c, o, t, alpha = 1) {
+  const L = titleLayout(c, o), W = o.W, s = o.s, cx = W / 2;
+  if (alpha <= 0.01) return L;
+  c.save();
+  c.globalAlpha = alpha;
+  c.translate(0, (alpha - 1) * 26);
+  drawLogo(c, L, t, o.clock, o.pxPerDp);
+  const k2 = ease(clamp01((t - OPEN.subAt) / 0.5));
   if (k2 > 0) {
-    // the second line slides up from behind the first and stops under it
-    const vy = Math.round(y + art.spyro.h - 6 + (1 - ease(k2)) * 14);
-    const visible = Math.ceil(art.vale.h * ease(k2));
-    const vx = (W - art.vale.w) >> 1;
-    for (let j = 0; j < visible; j++) for (let i = 0; i < art.vale.w; i++) {
-      const o = (j * art.vale.w + i) * 4;
-      if (art.vale.data[o + 3] >= 128) pix.set(vx + i, vy + j, [art.vale.data[o], art.vale.data[o + 1], art.vale.data[o + 2], 255]);
-    }
-    bottom = vy + art.vale.h;
+    c.save(); c.globalAlpha *= k2;
+    const y = L.sub.y - (1 - k2) * 12, track = L.sub.size * 0.3;
+    bloom(c, cx, y - L.sub.size * 0.3, L.logo.w * 0.62, L.sub.size * 2.1, 0.8);
+    txt(c, o.name, cx + track / 2, y, { size: L.sub.size, weight: 800, align: 'center', track, color: T.gold0, max: W - 60 });
+    rule(c, cx, y + 13, L.logo.w * 0.6 * k2, 3);
+    c.restore();
   }
-  return { bottom };
-}
-
-/** the small lower-case prompt at the foot of the title, in a purple of its own with a dark outline, blinking (as "press start" does in the old games) */
-export function drawPressStart(pix, text, t, y) {
-  if (t < OPEN.pressAt) return;
-  if (Math.floor((t - OPEN.pressAt) * 2) % 2 !== 0) return;
-  drawText(pix, text, pix.w >> 1, y, { style: 'grad', scale: 2, align: 'center', colors: ['#d8b8ff', '#9a5ae0', '#6a30b8'], outlineColor: '#120c1c' });
+  const k3 = ease(clamp01((t - OPEN.pressAt) / 0.4));
+  if (k3 > 0) {
+    c.save(); c.globalAlpha *= k3; c.translate(0, (1 - k3) * 12);
+    o.keys.forEach(([key, label], i) => prompt(c, L.prompts[i].x, L.prompts[i].y, key, label, { s, main: i === 0, hot: o.hot === i, pulse: 0.5 + 0.5 * Math.sin(o.clock * 4) }));
+    if (o.saved && L.saved.fits) {
+      // what has been saved, in the two corners: the realms restored and the gems
+      // (drawn a little smaller where the prompts leave them less room than they want: a phone held upright, a wide typeface)
+      const a = `${o.realms} / ${o.realmsTotal} REALMS`, b = `${o.gems} GEMS`, { y: y0, x0, x1 } = L.saved, need = Math.max(measure(c, a, 16, 700, 1) + 28, measure(c, b, 16, 700, 1) + 26);
+      const f = Math.min(s, (L.prompts[0].x - x0 - 14 * s) / need), size = 16 * f, wa = measure(c, a, size, 700, 1) + 28 * f, wb = measure(c, b, size, 700, 1) + 26 * f, y = y0 - 6 * (s - f), mid = y - 6 * f;
+      bloom(c, x0 + wa / 2, mid, wa * 0.8, 36 * f, 0.6); bloom(c, x1 - wb / 2, mid, wb * 0.8, 36 * f, 0.6);
+      flameIcon(c, x0 + 9 * f, mid, 15 * f, o.realms > 0); txt(c, a, x0 + 28 * f, y, { size, weight: 700, track: 1 });
+      gemIcon(c, x1 - wb + 9 * f, mid, 20 * f); txt(c, b, x1 - wb + 26 * f, y, { size, weight: 700, track: 1 });
+    }
+    c.restore();
+  }
+  c.restore();
+  return L;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// The dusk picture: what the first start shows while the world is built, in place of a bar on black
+// The dusk: what is shown while the first world is built (and whenever a world is built and the loading screen between worlds could not be made)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-const SKY = ['#1c1244', '#3a1c6c', '#6e2a88', '#b03e8c', '#e8648a', '#ff9a78', '#ffd08c'];
-const mountainLine = (x, seed, base, amp) => {
-  // a ridge: a few sines of different periods, with a sharper top (jagged like the peaks of the old title screens)
-  const a = Math.sin(x * 0.021 + seed) * 0.5 + Math.sin(x * 0.047 + seed * 2.3) * 0.28 + Math.sin(x * 0.11 + seed * 0.7) * 0.12;
-  const peak = Math.abs(Math.sin(x * 0.034 + seed * 1.1));
-  return base - amp * (a * 0.6 + 0.4 + (1 - peak) * 0.35);
-};
+const SKY = [[0, '#17103c'], [0.22, '#33196a'], [0.45, '#6c2a8a'], [0.64, '#b2408e'], [0.8, '#ea6a88'], [0.92, '#ff9f7a'], [1, '#ffd694']];
+const HORIZON = 446;
+/** a ridge: a few sines of different periods, with a sharper top; x in dp from the middle of the picture, so that a wider picture shows more of the same mountains */
+const ridge = (r, x) => { const q = x / 3 + 160, a = Math.sin(q * 0.021 + r.seed) * 0.5 + Math.sin(q * 0.047 + r.seed * 2.3) * 0.28 + Math.sin(q * 0.11 + r.seed * 0.7) * 0.12 + Math.sin(q * 0.31 + r.seed * 3) * 0.035; return r.base - r.amp * (a * 0.6 + 0.4 + (1 - Math.abs(Math.sin(q * 0.034 + r.seed * 1.1))) * 0.35); };
+const RIDGES = [
+  { base: HORIZON - 6, amp: 138, seed: 0.4, top: '#a94f9c', bottom: '#6e2a7c' },
+  { base: HORIZON + 42, amp: 120, seed: 2.1, top: '#6d2c88', bottom: '#3a1a5c' },
+  { base: HORIZON + 118, amp: 96, seed: 4.7, top: '#33195a', bottom: '#130a2a' },
+];
 
-let skyCache = null;
-/** the sky and the mountains, drawn once per frame size (the lanterns and the stars are drawn over it) */
-function duskBackdrop(W, H) {
-  if (skyCache && skyCache.w === W && skyCache.h === H) return skyCache;
-  const p = new Pix(W, H);
-  const horizon = Math.round(H * 0.62);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) p.set(x, y, ditherPick(SKY, clamp(y / horizon) ** 1.15, x, y));
-  // a sun low behind the farthest ridge
-  const sx = Math.round(W * 0.68), sy = horizon - 6;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const d = Math.hypot(x - sx, (y - sy) * 1.2);
-    if (d < 16) p.set(x, y, '#fff2b8'); else if (d < 22) p.set(x, y, ditherPick(['#ffd08c', '#fff2b8'], (22 - d) / 6, x, y));
+let back = null;
+/** the sky, the sun and the mountains as a picture, made once for a size (the stars and the lanterns are drawn over it) */
+function duskBackdrop(W, k) {
+  const w = Math.round(W * k), h = Math.round(720 * k);
+  if (back && back.width === w && back.height === h) return back;
+  back = document.createElement('canvas'); back.width = w; back.height = h;
+  const c = back.getContext('2d'); c.scale(k, k);
+  let g = c.createLinearGradient(0, 0, 0, HORIZON); for (const [o, s] of SKY) g.addColorStop(o, s);
+  c.fillStyle = g; c.fillRect(0, 0, W, 720);
+  const sx = W / 2 + 172, sy = HORIZON - 26;
+  g = c.createRadialGradient(sx, sy, 10, sx, sy, 330); g.addColorStop(0, 'rgba(255,240,180,0.85)'); g.addColorStop(0.18, 'rgba(255,200,130,0.4)'); g.addColorStop(1, 'rgba(255,160,120,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, 720);
+  c.beginPath(); c.arc(sx, sy, 44, 0, Math.PI * 2); c.fillStyle = '#fff3c4'; c.fill();
+  for (const r of RIDGES) {
+    c.beginPath(); c.moveTo(0, 720);
+    for (let x = 0; x <= W + 3; x += 3) c.lineTo(x, ridge(r, x - W / 2));
+    c.lineTo(W, 720); c.closePath();
+    g = c.createLinearGradient(0, r.base - r.amp, 0, r.base + 150); g.addColorStop(0, r.top); g.addColorStop(1, r.bottom);
+    c.fillStyle = g; c.fill();
   }
-  // three ridges, each nearer one darker and lower: purple at the far end, nearly black at the front
-  const ridges = [
-    { base: horizon - 2, amp: 46, seed: 0.4, top: '#a04a98', bottom: '#6e2a7c' },
-    { base: horizon + 14, amp: 40, seed: 2.1, top: '#6a2a84', bottom: '#3c1a5c' },
-    { base: horizon + 36, amp: 34, seed: 4.7, top: '#341a58', bottom: '#1c1038' },
-  ];
-  for (const r of ridges) {
-    for (let x = 0; x < W; x++) {
-      const top = Math.round(mountainLine(x, r.seed, r.base, r.amp));
-      for (let y = Math.max(0, top); y < H; y++) p.set(x, y, ditherPick([r.top, r.bottom], clamp((y - top) / 60), x, y));
-    }
-  }
-  skyCache = Object.assign(p, { horizon });
-  return skyCache;
+  return back;
 }
+
+/** where the five lanterns stand: on the nearest ridge, their feet on it, x and y in dp */
+export function lanternSpots(W) { return [-2, -1, 0, 1, 2].map((i) => { const dx = i * Math.min(170, W * 0.15); return { x: W / 2 + dx, y: ridge(RIDGES[2], dx) + 34 }; }); }
+
+/** how brightly the i-th of the five lanterns burns when `frac` of the work is done (0..1) */
+export const lanternLit = (frac, i) => clamp01(frac * 5 - i);
 
 /**
- * The first start's picture while the world is built: a dusk over jagged mountains, a few stars coming out, and five beacon lanterns along the foot of the picture that light one by one as the
- * work goes on (`frac` 0..1). No bar, no word: the lanterns are the bar. `t` is the clock for the stars.
+ * The dusk over jagged mountains, with five beacon lanterns that light one by one as the work goes on (`frac` 0..1), and what is being made in small words under them. `t` is the clock; o: { W, s, pxPerDp, label,
+ * alpha (it clears away as the title opens) }.
  */
-export function drawDusk(pix, frac, t) {
-  const W = pix.w, H = pix.h;
-  const bg = duskBackdrop(W, H);
-  pix.blit(bg, 0, 0);
-  // stars in the upper sky, twinkling
-  let s = 12345;
-  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-  for (let i = 0; i < 46; i++) {
-    const x = Math.floor(rnd() * W), y = Math.floor(rnd() * bg.horizon * 0.55), ph = rnd() * 6.28;
-    if (Math.sin(t * 2 + ph) > -0.4) pix.set(x, y, i % 5 === 0 ? '#ffffff' : '#c8bce8');
+export function drawDusk(c, frac, t, o) {
+  const { W, s } = o, alpha = o.alpha ?? 1;
+  if (alpha <= 0) return;
+  c.save();
+  c.globalAlpha = alpha;
+  c.drawImage(duskBackdrop(W, o.pxPerDp), 0, 0, W, 720);
+  // the stars come out in the upper sky
+  let q = 12345;
+  const rnd = () => { q = (Math.imul(q, 1664525) + 1013904223) >>> 0; return q / 4294967296; };
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W, y = rnd() ** 1.4 * HORIZON * 0.6, r = 0.7 + rnd() * 1.1, ph = rnd() * 6.28;
+    c.globalAlpha = alpha * (0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.6 + ph))) * (1 - y / (HORIZON * 0.7));
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = '#f4eeff'; c.fill();
   }
-  // five lanterns on the front ridge: each is a little post with a lamp, dark until the work reaches it
-  const n = 5, y0 = Math.round(H * 0.88), gap = Math.round(W * 0.14), x0 = (W >> 1) - gap * 2;
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * gap;
-    const lit = frac * n > i + 0.15;
-    const k = clamp(frac * n - i);
-    pix.rect(x, y0 - 4, 1, 10, '#120c1c');
-    pix.rect(x - 4, y0 - 12, 9, 9, '#120c1c');
-    pix.rect(x - 3, y0 - 11, 7, 7, lit ? ditherPick(['#c8741c', '#ffc03c', '#fff0a0'], k, x, y0) : '#3e2a64');
-    if (lit) {
-      // a glow round the lamp (a ring of dithered light on the ridge)
-      for (let dy = -9; dy <= 9; dy++) for (let dx = -12; dx <= 12; dx++) {
-        const d = Math.hypot(dx / 12, dy / 9);
-        if (d < 1 && d > 0.55 && ((x + dx + y0 + dy) & 1) === 0 && pix.get(x + dx, y0 - 8 + dy)[3] > 0) pix.set(x + dx, y0 - 8 + dy, ditherPick(['#8a3c7c', '#d8683c', '#ffc03c'], (1 - d) * 2 * k, x + dx, y0 + dy));
-      }
+  c.globalAlpha = alpha;
+  lanternSpots(W).forEach((p, i) => {
+    const k = ease(lanternLit(frac, i)), hy = p.y - 74;                                  // (the middle of the lamp)
+    if (k > 0) {                                                                       // its light: a halo, and a pool on the ground
+      c.save();
+      const r = 105 + 5 * Math.sin(t * 5 + i * 2), g = c.createRadialGradient(p.x, hy, 4, p.x, hy, r);
+      g.addColorStop(0, `rgba(255,190,90,${0.6 * k})`); g.addColorStop(0.4, `rgba(255,150,80,${0.2 * k})`); g.addColorStop(1, 'rgba(255,130,80,0)');
+      c.fillStyle = g; c.fillRect(p.x - r, hy - r, r * 2, r * 2);
+      c.translate(p.x, p.y + 6); c.scale(1, 0.2);
+      const f = c.createRadialGradient(0, 0, 2, 0, 0, 92); f.addColorStop(0, `rgba(255,170,80,${0.42 * k})`); f.addColorStop(1, 'rgba(255,120,60,0)');
+      c.fillStyle = f; c.fillRect(-92, -92, 184, 184);
+      c.restore();
     }
-  }
-}
-
-/** a dither wipe: clears the HUD's pixels where an ordered pattern is below `k` (0 none .. 1 all), a fade that stays 1-bit */
-export function ditherOut(pix, k) {
-  if (k <= 0) return;
-  const w = pix.w, h = pix.h, d = pix.data;
-  if (k >= 1) { d.fill(0); return; }
-  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const cut = Math.floor(k * 16);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (B[(y & 3) * 4 + (x & 3)] < cut) d[(y * w + x) * 4 + 3] = 0;
+    // the post, the roof, the glass and its frame
+    c.fillStyle = '#0d0720'; c.strokeStyle = '#0d0720'; c.lineJoin = 'round';
+    c.fillRect(p.x - 3, p.y - 54, 6, 62); c.beginPath(); c.moveTo(p.x - 13, p.y + 9); c.lineTo(p.x - 4, p.y - 2); c.lineTo(p.x + 4, p.y - 2); c.lineTo(p.x + 13, p.y + 9); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(p.x - 13, hy - 19); c.lineTo(p.x + 13, hy - 19); c.lineTo(p.x + 10, hy + 19); c.lineTo(p.x - 10, hy + 19); c.closePath();
+    const g = c.createLinearGradient(0, hy - 20, 0, hy + 20);
+    g.addColorStop(0, k > 0 ? `rgba(255,190,90,${0.25 + 0.6 * k})` : 'rgba(92,66,150,0.55)'); g.addColorStop(1, k > 0 ? `rgba(230,96,40,${0.35 + 0.6 * k})` : 'rgba(48,30,92,0.8)');
+    c.fillStyle = g; c.fill(); c.lineWidth = 4; c.stroke();
+    if (k > 0) flameIcon(c, p.x, hy + 3, 21 * k * (1 + 0.05 * Math.sin(t * 9 + i * 3)), true, 0);
+    c.fillStyle = '#0d0720';
+    c.beginPath(); c.moveTo(p.x - 20, hy - 18); c.lineTo(p.x, hy - 38); c.lineTo(p.x + 20, hy - 18); c.closePath(); c.fill();
+    c.beginPath(); c.arc(p.x, hy - 40, 4, 0, Math.PI * 2); c.fill(); c.fillRect(p.x - 15, hy + 17, 30, 5);
+  });
+  if (o.label) { const w = Math.min(W - 80, 340 * s); loadLine(c, (W - w) / 2, 720 - 34 - 32 * s, w, o.label, frac, s); }
+  c.restore();
 }

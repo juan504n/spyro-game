@@ -3,8 +3,9 @@
 //   node tools/opening-test.mjs
 import { buildHeadless } from './headless-world.mjs';
 import { makeOpening, splineAt } from '../src/game/cinematics.js';
-import { makeTitleArt, drawLogo, drawPressStart, drawDusk, ditherOut, OPEN } from '../src/game/titlescreen.js';
-import { Pix } from '../src/engine/textures/pix.js';
+import { drawTitle, drawDusk, titleLayout, lanternSpots, lanternLit, OPEN } from '../src/game/titlescreen.js';
+import { strokeOutline, LOGO, O_GLASS } from '../src/game/logo.js';
+import { uiScale } from '../src/engine/uikit.js';
 
 let failed = 0;
 const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, detail === undefined ? '' : detail); };
@@ -78,42 +79,48 @@ const STEP = 1 / 30, END = OPEN.pressAt + 4;
 
 // ---- the pictures ----------------------------------------------------------------------------------------------------------------------------
 {
-  const art = makeTitleArt();
-  check('the logo fits the narrowest frame the HUD has (320 px wide) with its ring, and is not taller than a third of it', art.ring.w <= 320 && art.vale.w <= 320 && art.spyro.h + art.vale.h < 110, `(ring ${art.ring.w}, line two ${art.vale.w}, ${art.spyro.h}+${art.vale.h} tall)`);
-  // round thirty-six: the letters are close (the gold outlines of neighbours all but touch) and stand on a solid plate
-  const gaps = (() => {                                                           // columns of SPYRO with no lit pixel at all, between the first and the last lit column
-    const cols = []; for (let x = 0; x < art.spyro.w; x++) { let any = false; for (let y = 0; y < art.spyro.h; y++) if (art.spyro.data[(y * art.spyro.w + x) * 4 + 3] >= 128) { any = true; break; } cols.push(any); }
-    const first = cols.indexOf(true), last = cols.lastIndexOf(true); let widest = 0, run = 0;
-    for (let x = first; x <= last; x++) { if (!cols[x]) { run++; widest = Math.max(widest, run); } else run = 0; }
-    return widest;
-  })();
-  check('the letters of SPYRO are close: no gap between neighbours wider than 3 px (it was 10)', gaps <= 3, `(widest empty strip ${gaps} px, word ${art.spyro.w} px wide)`);
-  const plate = (() => {                                                          // every pixel of the ring's inner plate is opaque: sample the middle band of the ring picture
-    let holes = 0, n = 0; const R = art.ring, y0 = Math.round(R.h * 0.3), y1 = Math.round(R.h * 0.7), x0 = Math.round(R.w * 0.12), x1 = Math.round(R.w * 0.88);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { n++; if (R.data[(y * R.w + x) * 4 + 3] < 128) holes++; }
-    return { holes, n };
-  })();
-  check('a solid plate stands behind the letters (no hole in the middle of the ring)', plate.holes === 0, `(${plate.holes} of ${plate.n} pixels empty)`);
-  check('... and the whole word lies on it: the corners of SPYRO are inside the plate', (() => {
-    const R = art.ring, ox = (R.w - art.spyro.w) >> 1, oy = (R.h - art.spyro.h) >> 1; let out = 0;
-    for (let y = 0; y < art.spyro.h; y++) for (let x = 0; x < art.spyro.w; x++) if (art.spyro.data[(y * art.spyro.w + x) * 4 + 3] >= 128 && R.data[((y + oy) * R.w + x + ox) * 4 + 3] < 128) out++;
-    return out === 0;
-  })());
-  const lit = (p) => { let n = 0; for (let i = 3; i < p.data.length; i += 4) if (p.data[i] >= 128) n++; return n; };
-  const frame = (t) => { const p = new Pix(320, 240); drawLogo(p, art, t, 26); return lit(p); };
-  const f0 = frame(OPEN.logoAt - 0.1), fMid = frame(OPEN.logoAt + OPEN.logoDur * 0.5), f1 = frame(OPEN.subAt - 0.05), f2 = frame(OPEN.subAt + 0.8);
-  check('the logo is not there before it drops, is there while it drops, and the second line comes after it', f0 === 0 && fMid > 1000 && f1 > fMid * 0.9 && f2 > f1 + 600, `(${f0}, ${fMid}, ${f1}, ${f2} pixels)`);
-  const settled = new Pix(320, 240); const r = drawLogo(settled, art, OPEN.pressAt, 26);
-  check('settled, the logo lies inside the frame, in its upper half (the end of line two is above line 130)', r.bottom < 130 && r.bottom > 60, `(ends at line ${r.bottom})`);
-  const pressed = (t) => { const p = new Pix(320, 240); drawPressStart(p, 'press start', t, 200); return lit(p); };
-  check('"press start" is not there before OPEN.pressAt and blinks after it', pressed(OPEN.pressAt - 0.1) === 0 && pressed(OPEN.pressAt + 0.1) > 200 && pressed(OPEN.pressAt + 0.6) === 0 && pressed(OPEN.pressAt + 1.1) > 200);
-  const dusk = new Pix(320, 240); drawDusk(dusk, 0.4, 1);
-  check('the dusk picture fills the whole frame (opaque everywhere)', lit(dusk) === 320 * 240);
-  const lanterns = (frac) => { const p = new Pix(320, 240); drawDusk(p, frac, 0); let warm = 0; for (let i = 0; i < p.data.length; i += 4) if (p.data[i] > 240 && p.data[i + 1] > 180 && p.data[i + 2] < 140 && ((i / 4) / 320 | 0) > 170) warm++; return warm; };
-  check('the lanterns light as the work goes on: more lit lamp pixels at every step', lanterns(0) < lanterns(0.3) && lanterns(0.3) < lanterns(0.6) && lanterns(0.6) < lanterns(1), `(${lanterns(0)}, ${lanterns(0.3)}, ${lanterns(0.6)}, ${lanterns(1)})`);
-  const w = new Pix(320, 240); w.fill('#ffffff'); ditherOut(w, 0.5);
-  const a1 = lit(w); const w2 = new Pix(320, 240); w2.fill('#ffffff'); ditherOut(w2, 1); const w3 = new Pix(320, 240); w3.fill('#ffffff'); ditherOut(w3, 0);
-  check('the dither wipe clears half the pixels at half, all at one and none at zero', Math.abs(a1 - 320 * 120) < 320 * 12 && lit(w2) === 0 && lit(w3) === 320 * 240, `(${a1} of ${320 * 240} left at one half)`);
+  // (no canvas in Node: a context that writes down what is drawn on it and how opaque it was; what it looks like is tools/title-test.mjs's, in the browser)
+  const stub = () => {
+    const log = []; let stack = [], st = { globalAlpha: 1, font: '10px x' };
+    const grad = { addColorStop() {} };
+    const c = new Proxy({}, {
+      get: (_, k) => {
+        if (k === 'save') return () => { stack.push({ ...st }); };
+        if (k === 'restore') return () => { st = stack.pop() || st; };
+        if (k === 'measureText') return (t) => ({ width: t.length * parseFloat(st.font.match(/([\d.]+)px/)[1]) * 0.66 });
+        if (/^create(Linear|Radial)Gradient$/.test(k)) return () => grad;
+        if (k in st) return st[k];
+        return (...args) => { log.push({ op: k, args, a: st.globalAlpha }); };
+      },
+      set: (_, k, v) => { st[k] = v; return true; },
+      has: () => true,
+    });
+    return { c, log, depth: () => stack.length };
+  };
+  globalThis.document ??= { createElement: () => { const e = { width: 1, height: 1 }; e.getContext = () => stub().c; return e; } };
+  globalThis.Path2D ??= class { moveTo() {} lineTo() {} closePath() {} };
+  const keys = [['ENTER', 'PLAY'], ['ESC', 'MENU']], opts = (o = {}) => ({ W: 960, s: 1, clear: 0, keys, pxPerDp: 1, clock: 0, hot: -1, name: 'GLOAMING VALE', saved: true, realms: 2, realmsTotal: 5, gems: 3500, ...o });
+  const frame = (t, o, alpha) => { const s = stub(); drawTitle(s.c, opts(o), t, alpha); return { logo: s.log.some((q) => q.op === 'drawImage'), words: s.log.filter((q) => q.op === 'fillText' && q.a > 0.05).map((q) => q.args[0]), depth: s.depth() }; };
+  check('the letters are drawn from finite numbers, each stroke at least a dp wide', [[[0, 0], [1, 40], [2, 60], [3, 100]], [[80, 0], [40, 0], [0, 40], [0, 80]]].every((p) => { const { left, right } = strokeOutline({ p, w: [2, 28, 2] }); return left.every(([x, y], i) => Number.isFinite(x + y) && Math.hypot(x - right[i][0], y - right[i][1]) > 0.9); }));
+  check('the lantern\'s glass lies in the O, the last letter, inside the logo', O_GLASS.x > LOGO.w * 0.78 && O_GLASS.x + O_GLASS.rx < LOGO.w && O_GLASS.y + O_GLASS.ry < LOGO.h && O_GLASS.rx > 15);
+  check('the logo is not there before it drops, is there once it does, and the realm\'s name comes after it', !frame(OPEN.logoAt - 0.1).logo && frame(OPEN.logoAt + 0.2).logo && !frame(OPEN.subAt - 0.05).words.includes('GLOAMING VALE') && frame(OPEN.subAt + 0.6).words.includes('GLOAMING VALE'));
+  check('the keys (PLAY, MENU) and what has been saved come up at OPEN.pressAt, not before', !frame(OPEN.pressAt - 0.1).words.some((w) => /PLAY|MENU|REALMS/.test(w)) && ['PLAY', 'MENU', '2 / 5 REALMS', '3500 GEMS'].every((w) => frame(OPEN.pressAt + 0.5).words.includes(w)));
+  check('... and a first visit has no line about what has been saved', !frame(OPEN.pressAt + 0.5, { saved: false }).words.some((w) => /REALMS|GEMS/.test(w)));
+  check('the title is gone when it has made way for the menu, and leaves the context as it found it', !frame(12, {}, 0).logo && frame(12, {}, 0).words.length === 0 && frame(12).depth === 0);
+  // every window: 4:3 to very wide, a desktop's size to a phone's, with and without the MENU button over the top
+  const bad = [];
+  for (const W of [960, 1152, 1280, 1560, 1728]) for (const unit of [4.5, 3, 1.6, 1.22]) for (const clear of [0, 100]) for (const touch of [false, true]) {
+    const s = uiScale(unit), c = stub().c, L = titleLayout(c, opts({ W, s, clear, keys: touch ? [[null, 'TAP TO PLAY']] : keys })), first = L.prompts[0], last = L.prompts[L.prompts.length - 1];
+    const ok = L.logo.x >= 0 && L.logo.x + L.logo.w <= W && L.logo.y >= clear && L.bottom < 400 && first.y > L.bottom + 150 && first.y + first.h <= 710 && first.x > 24 && (L.saved.fits || (!touch && unit < 1.6)) && last.x + last.w < W;
+    if (!ok) bad.push({ W, unit, clear, touch });
+  }
+  check('in every window the logo lies in the upper half and under the MENU button, the prompts at the foot, and Spyro has the room between them', bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+  const spots = lanternSpots(960);
+  check('five lanterns stand in the picture, on the ridge, clear of the words at the foot', spots.length === 5 && spots.every((p) => p.x > 60 && p.x < 900 && p.y > 440 && p.y < 640), spots.map((p) => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '));
+  const lit = (f) => [0, 1, 2, 3, 4].reduce((n, i) => n + lanternLit(f, i), 0);
+  check('they light one after another as the work goes on: none at first, all at the end', lit(0) === 0 && Math.abs(lit(0.5) - 2.5) < 1e-9 && lit(1) === 5 && lanternLit(0.3, 0) === 1 && lanternLit(0.3, 2) === 0);
+  const dusk = stub(); drawDusk(dusk.c, 0.42, 1, { W: 960, s: 1, pxPerDp: 1, label: 'PAINTING THE GLOAMING' });
+  check('the dusk says what is being made and how much of it is done', dusk.log.some((q) => q.args[0] === 'PAINTING THE GLOAMING') && dusk.log.some((q) => q.args[0] === '42%') && dusk.depth() === 0);
   const spl = splineAt([[0, 0, 0], [1, 1, 1], [2, 0, 2]], 1);
   check('splineAt ends on its last point', Math.abs(spl[0] - 2) < 1e-9);
 }

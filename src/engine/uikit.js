@@ -123,3 +123,56 @@ export function flameIcon(c, x, y, s, lit, pulse = 0) {
   c.restore();
 }
 
+
+/** the thin rule of gold that stands under every title (the banner, the menus, the loading screen), fading out to both sides of `x` */
+export function rule(c, x, y, w, h = 2) {
+  const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+  g.addColorStop(0, 'rgba(255,184,58,0)'); g.addColorStop(0.5, T.gold0); g.addColorStop(1, 'rgba(255,184,58,0)');
+  c.fillStyle = g; c.fillRect(x - w / 2, y, w, h);
+}
+
+/** a soft dark bloom behind words that stand on the picture itself, so that they read on any sky */
+export function bloom(c, x, y, rx, ry, a = 0.5) {
+  c.save();
+  c.translate(x, y); c.scale(1, ry / rx);
+  const g = c.createRadialGradient(0, 0, 4, 0, 0, rx);
+  g.addColorStop(0, `rgba(8,10,24,${a})`); g.addColorStop(0.5, `rgba(8,10,24,${a * 0.55})`); g.addColorStop(1, 'rgba(8,10,24,0)');
+  c.fillStyle = g; c.fillRect(-rx, -rx, rx * 2, rx * 2);
+  c.restore();
+}
+
+/** how wide a prompt() is, in dp */
+export const promptWidth = (c, key, label, s = 1) => (key ? Math.max(30, measure(c, key, 13, 800, 1) + 20) + 12 : 0) * s + measure(c, label, 18 * s, 700, 2 * s) + 44 * s;
+
+/** a prompt: a pill of glass with a key cap and what the key does. The `main` one wears the light of a chosen menu row (`pulse` 0..1); `s` makes it bigger where a dp is small (a phone). (x, y) is its top left corner. */
+export function prompt(c, x, y, key, label, o = {}) {
+  const s = o.s ?? 1, w = promptWidth(c, key, label, s), h = 46 * s;
+  panel(c, x, y, w, h, { r: h / 2 });
+  if (o.main || o.hot) {
+    rr(c, x + 0.5, y + 0.5, w - 1, h - 1, h / 2);
+    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, 'rgba(255,196,80,0.34)'); g.addColorStop(1, 'rgba(255,196,80,0.14)');
+    c.fillStyle = g; c.fill();
+    c.strokeStyle = `rgba(255,214,120,${0.5 + 0.4 * (o.pulse ?? 0)})`; c.lineWidth = 1.5; c.stroke();
+  }
+  let tx = x + 22 * s;
+  if (key) {
+    const kw = Math.max(30, measure(c, key, 13, 800, 1) + 20) * s, kh = 26 * s, ky = y + (h - kh) / 2;
+    rr(c, tx - 6 * s, ky + 2, kw, kh, 7 * s); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fill();
+    rr(c, tx - 6 * s, ky, kw, kh, 7 * s); c.fillStyle = 'rgba(245,247,255,0.92)'; c.fill();
+    txt(c, key, tx - 6 * s + kw / 2 + 0.5 * s, ky + 17.8 * s, { size: 13 * s, weight: 800, align: 'center', track: s, color: '#1a1f3a', shadow: false });
+    tx += kw + 6 * s;
+  }
+  txt(c, label, tx, y + h / 2 + 6.4 * s, { size: 18 * s, weight: 700, track: 2 * s, color: o.main ? '#ffffff' : 'rgba(228,232,255,0.86)', shadow: false });
+  return w;
+}
+
+/** how far the work is: what is being made and how much of it is done, over a gauge `w` dp wide (its top left corner at x, y) */
+export function loadLine(c, x, y, w, label, frac, s = 1) {
+  const pc = `${Math.round(clamp01(frac) * 100)}%`;
+  txt(c, label || 'LOADING', x, y + 13 * s, { size: 14 * s, weight: 700, track: 1.6 * s, color: 'rgba(228,232,255,0.86)', max: w - (60 + 1.6 * (label || '').length) * s, shadow: false });          // (txt measures the letters without the air between them)
+  txt(c, pc, x + w, y + 13 * s, { size: 14 * s, weight: 800, align: 'right', color: T.gold0, shadow: false });
+  gauge(c, x, y + 24 * s, w, 8 * s, frac);
+}
+
+/** how much bigger the words of a full screen must be drawn so that they can be read where the picture is small: `unit` is the CSS pixels of a HUD line (gfx.frameCss().unit; three dp to a line) */
+export const uiScale = (unit) => Math.max(1, Math.min(1.8, 13 / (18 * Math.max(0.2, unit) / 3)));

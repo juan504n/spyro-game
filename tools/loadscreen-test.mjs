@@ -41,12 +41,12 @@ async function trip(page, go) {
   return seen;
 }
 
-// 1: from a realm with gems found, home: "RETURNING HOME...", the treasure found counted up to what was found
+// 1: from a realm with gems found, home: "RETURNING HOME", the treasure found counted up to what was found
 {
   const { ctx, page } = await open('?world=frostbloom&preserve=1&skip=1');
   const seen = await trip(page, () => { window.__game.stats.gems = 137; window.__app.travelTo('home'); });
   check('a trip to another world shows the loading screen', seen.ls && seen.frames >= 3, `(${seen.frames} samples)`);
-  check('... it says where he goes: RETURNING HOME... (from a realm, to Dawnhaven)', seen.title === 'RETURNING HOME...', `(${seen.title})`);
+  check('... it says where he goes: RETURNING HOME (from a realm, to Dawnhaven)', seen.title === 'RETURNING HOME', `(${seen.title})`);
   check('... it is a scene of its own (the app draws it while the world is built), with a painted sky', seen.own === true && seen.sky === true);
   check('... the treasure found is what he found: 137', seen.treasure === 137, `(${seen.treasure})`);
   const up = seen.shown.every((v, i) => i === 0 || v >= seen.shown[i - 1]);
@@ -58,11 +58,11 @@ async function trip(page, go) {
   await ctx.close();
 }
 
-// 2: into a world from the title (nothing found): ENTERING ..., and the total treasure he has saved
+// 2: into a world from the title (nothing found): ENTERING a world, and the total treasure he has saved
 {
   const { ctx, page } = await open('?preserve=1', { realms: { gloaming: { done: true, gems: 400, gemsTotal: 700, time: 600 }, frostbloom: { done: true, gems: 250, gemsTotal: 500, time: 600 } }, home: { visits: 1, secrets: [] } });
   const seen = await trip(page, () => { window.__app.travelTo('tideglass', { from: null, at: { id: 'quay', name: 'THE HARBOUR QUAY', x: 0, z: 0, yaw: 0, world: 'tideglass' } }); });
-  check('into a world: ENTERING TIDEGLASS REACH...', seen.title === 'ENTERING TIDEGLASS REACH...', `(${seen.title})`);
+  check('into a world: ENTERING TIDEGLASS REACH', seen.title === 'ENTERING TIDEGLASS REACH', `(${seen.title})`);
   check('... nothing was found here: it shows the TOTAL he has saved (650), counted up', seen.treasure === 0 && seen.total === 650 && Math.max(...seen.shown) === 650, `(found ${seen.treasure}, total ${seen.total}, shown to ${Math.max(...seen.shown)})`);
   check('... and it stays long enough for the count to get there (2 s)', seen.maxT >= 2, `(${seen.maxT.toFixed(1)} s)`);
   await ctx.close();

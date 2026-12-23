@@ -1,19 +1,18 @@
 // THE LOADING SCREEN between worlds (the PS1 game's "Returning Home..."): the painted sky of the place he is going to, Spyro gliding over it, a stream of gems arcing from him into an open chest, and
-// the treasure found counted up beside it. It is a little 3D scene of its own (the real Sky, the real hero and gem models) that the app draws while the next world is built; the words are the retro HUD's.
-//   const ls = new LoadScreen(app.assets, app.gfx, { title: 'RETURNING HOME...', treasure: 125, total: 1920, env, restored })
+// the treasure found counted up under it. It is a little 3D scene of its own (the real Sky, the real hero and gem models) that the app draws while the next world is built; the words are the UI kit's, as in
+// the HUD and the menus: where he goes as a banner, and a card of glass with the treasure and how far the world is built.
+//   const ls = new LoadScreen(app.assets, app.gfx, { title: 'RETURNING HOME', treasure: 125, total: 1920, env, restored })
 //   each frame: ls.update(dt, { frac, label })      when the world is built: await ls.finish()  (it stays for a moment so that the gems are seen, then goes to white)
 import * as THREE from 'three';
 import { U } from '../engine/materials.js';
 import { Builder } from '../engine/builder.js';
-import { drawText } from '../engine/textures/font.js';
+import { panel, txt, rule, bloom, gemIcon, loadLine, measure, uiScale, T } from '../engine/uikit.js';
 import { DEFAULT_ENVIRONMENT } from '../engine/lighting.js';
 import { gemGeometry, GEM_TYPES } from './systems/gems.js';
 import { makeModel } from './models/fallback.js';
 import { Sky } from './sky.js';
 import { GLOAMING } from './skybox/specs.js';
 
-const GOLD = ['#fff4b0', '#ffc03c', '#e07818'];
-const INK = '#120c1c';
 const POOL = 48, PILE = 26;
 const FADE_IN = 0.55, FADE_OUT = 0.5;
 const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -22,8 +21,8 @@ const color = new THREE.Color();
 
 // where things stand in the camera's own space (x right, y up, -z ahead), 16 m in front of it
 const Z = -16;
-const SPYRO = new THREE.Vector3(-3.8, 1.5, Z);
-const CHEST = new THREE.Vector3(2.6, -4.6, Z);
+const SPYRO = new THREE.Vector3(-3.8, 1.0, Z);
+const CHEST = new THREE.Vector3(2.6, -2.9, Z);               // (clear of the card along the foot of the picture)
 
 const CHEST_S = 2.7;                                       // (the game's own chest model, 1.7 m wide, made big enough to be a prize)
 
@@ -79,6 +78,7 @@ export class LoadScreen {
     this.chest = this.chestM.root;
     this.chest.scale.setScalar(CHEST_S);
     this.chest.position.copy(CHEST);
+    this.chest.position.y += (uiScale(gfx.frameCss().unit) - 1) * 1.2;          // (the card at the foot is taller where the words are drawn bigger, on a phone)
     this.chest.rotation.set(0.3, -0.42, 0);
     this.chest.updateMatrix();
     this.mouth = new THREE.Vector3(0, 0.58, 0).applyMatrix4(this.chest.matrix);
@@ -226,25 +226,28 @@ export class LoadScreen {
     this._words(load);
   }
 
-  /** the words, in the retro HUD: the title over the top, the treasure by the chest, what is being built under it */
+  /** the words, on the UI layer: where he goes over the top, and the card at the foot: the treasure on its left, what is being built and how far it is on its right */
   _words(load) {
-    const pix = this.gfx.hud, W = pix.w, H = pix.h;
-    const show = 1 - Math.min(1, this.fade * 1.4);
-    if (show <= 0.02) return;
-    drawText(pix, this.title, W >> 1, Math.round(H * 0.075), { style: 'grad', scale: 2, align: 'center', colors: GOLD, outlineColor: INK });
-    const v = CHEST.clone(); this.rig.localToWorld(v); v.project(this.camera);
-    const cx = Math.round((v.x * 0.5 + 0.5) * W), cy = Math.round((-v.y * 0.5 + 0.5) * H);
-    const label = this.treasure > 0 ? 'TREASURE\nFOUND' : 'TOTAL\nTREASURE';
-    drawText(pix, label, cx - Math.round(W * 0.13), cy - 14, { style: 'grad', scale: 2, align: 'right', colors: GOLD, outlineColor: INK });
-    drawText(pix, String(this.shown), cx + Math.round(W * 0.12), cy - 8, { style: 'grad', scale: 3, align: 'left', colors: GOLD, outlineColor: INK });
-    if (load) {
-      // a thin line under it all: how far the world is built, and what is being made
-      const bw = Math.round(W * 0.34), bx = Math.round(W * 0.05), by = H - 9;
-      pix.rect(bx - 1, by - 1, bw + 2, 4, INK);
-      pix.rect(bx, by, bw, 2, '#3e2a64');
-      pix.rect(bx, by, Math.round(bw * Math.min(1, load.frac || 0)), 2, '#ffc03c');
-      if (load.label) drawText(pix, load.label, bx, by - 10, { style: 'outline', align: 'left', color: '#f4eeff', outlineColor: INK });
-    }
+    const show = 1 - Math.min(1, this.fade * 1.4), ui = this.gfx.ui, c = ui.get();
+    if (show <= 0.02 || !c) return;
+    ui.used = true;
+    const W = ui.W, s = uiScale(this.gfx.frameCss().unit), big = Math.min(s, 1.3);
+    c.save();
+    c.globalAlpha = show;
+    bloom(c, W / 2, 74, Math.min(W * 0.5, 520), 120, 0.42);
+    const px = txt(c, this.title, W / 2, 84, { size: 48 * big, weight: 800, align: 'center', track: 1.5, max: W - 80 });
+    rule(c, W / 2, 84 + px * 0.32, Math.min(300, W * 0.4), 3);
+    const w = Math.min(W - 48, 940), h = 92 * s, x = (W - w) / 2, y = 720 - 26 - h, mid = y + h / 2;
+    panel(c, x, y, w, h, { r: 22 });
+    // the treasure, as on the pause page's card
+    const nx = x + 74 * s, label = this.treasure > 0 ? 'TREASURE FOUND' : 'TOTAL TREASURE', n = String(this.shown);
+    gemIcon(c, x + 42 * s, mid, 42 * s * (1 + this.bump * 0.06));
+    txt(c, label, nx, mid - 14 * s, { size: 12 * s, weight: 800, color: T.dim, track: 2 * s, shadow: false });
+    txt(c, n, nx, mid + 24 * s, { size: 38 * s, weight: 800, shadow: false });
+    const left = 74 * s + Math.max(measure(c, label, 12 * s, 800, 2 * s), measure(c, String(Math.max(this.treasure, this.total)), 38 * s, 800)) + 26 * s;
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + left, y + 20 * s, 1.5, h - 40 * s);
+    if (load) loadLine(c, x + left + 28 * s, mid - 17 * s, w - left - 56 * s, load.label, load.frac || 0, s);
+    c.restore();
   }
 
   /** the world is built: stay until the gems have been seen, then go to white (resolves when the screen is white) */
