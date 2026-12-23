@@ -16,7 +16,7 @@ const GROUPS = {
   headless: ['travel-check', 'emberfall-check', 'home-check', 'frostbloom-check', 'guardian-check', 'regression-test', 'prop-lint', 'camera-test', 'spyro-pose-test', 'butterfly-test', 'control-test', 'debuginfo-test', 'opening-test', 'level-check',
     'tideglass-check', 'skyweaver-check', 'tide-test', 'whirl-test', 'boss-test', 'foe-test', 'manner-test', 'trial-test', 'objective-check', 'objective-test', 'roster-check', 'cover-test', 'sky-check', 'hd-test',
     'music-check', 'world-hash'],
-  browser: ['regression-browser-test', 'charge-test', 'gem-flight-test', 'gem-counter-test', 'gem-sound-test', 'ramp-test', 'touch-layout-test', 'touch-ram-jump-test', 'foe-body-test', 'camera-input-test', 'loadscreen-test', 'portal-test',
+  browser: ['regression-browser-test', 'title-test', 'charge-test', 'gem-flight-test', 'gem-counter-test', 'gem-sound-test', 'ramp-test', 'touch-layout-test', 'touch-ram-jump-test', 'foe-body-test', 'camera-input-test', 'loadscreen-test', 'portal-test',
     'debug-test', 'travel-test', 'menu-test', 'audio-smoke', 'guardian-test', 'bot', 'playthrough'],
   long: ['home-bot', 'arrival-test', 'music-test', 'trial-bot', 'foe-bot', 'boss-bot', 'monkey', ...REALMS.flatMap((r) => [`realm-bot ${r}`, `realm-test ${r}`]), 'foundry-test', 'open-spyro-test'],
 };

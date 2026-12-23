@@ -263,9 +263,9 @@ if (!only || only === 'portrait') {
     await t.page.evaluate(() => __frame(4));
     const gt = await geom(t.page), ut = await ui(t.page);
     check('portrait title: the MENU button is under the picture and the thumb controls are not shown', ut.menuShown && !ut.padsShown && gt.rect.top >= gt.f.top + gt.f.height + 20 && ut.rect.left >= 0 && ut.rect.right <= ut.vw && ut.rect.bottom <= ut.vh, `(at ${Math.round(ut.rect.x)},${Math.round(ut.rect.y)})`);
-    // (the opening is held at its end: the ring behind the logo is the first thing drawn, a few lines from the top, whatever the screen; the dusk's dissolve is over)
-    await t.page.evaluate(() => { __app.openHold = true; __app.openT = 10; __frame(2); });
-    check('... and the title\'s logo (its ring) starts near the top of the picture, as on any screen', await t.page.evaluate(() => { const hud = __app.gfx.hud, w = hud.w; for (let y = 0; y < hud.h; y++) for (let x = 0; x < w; x++) if (hud.data[(y * w + x) * 4 + 3]) return y >= 1 && y <= 14; return false; }), '');
+    // (the opening is held at its end; the soft bloom behind the logo does not count, its letters do)
+    await t.page.evaluate(() => { __app.gfx.ui.throttle = false; __app.openHold = true; __app.openT = 10; __frame(2); });
+    check('... and the title\'s logo starts near the top of the picture, as on any screen', await t.page.evaluate(() => { const e = __app.gfx.ui.canvas, d = __app.gfx.ui.ctx.getImageData(0, 0, e.width, e.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 235) { const y = ((i - 3) / 4 / e.width) / __app.gfx.ui.k; return y >= 10 && y <= 70; } return false; }), '');
     await shot(t.page, 'title-portrait');
     await t.ctx.close();
   }
@@ -276,14 +276,15 @@ if (!only || only === 'portrait') {
 // just below it (the inset and 8 px), never lower than its centred place, with the MENU button under it. (The inset was once added on top of the button's place on the picture: it sat in the middle of
 // the picture, over the title logo and the view ahead.) Where the picture reaches up into the inset (a landscape window) the button sits below it, and the title and the menus keep clear of it.
 if (!only || only === 'safe') {
-  /** how many pixels of the HUD (the title's logo and texts, the gem counter ...) lie under the button */
+  /** how many solid pixels of what is drawn over the picture (the title's logo and prompts, on the UI layer; the retro overlay) lie under the button */
   const hudUnder = (page) => page.evaluate(() => {
-    const app = __app, hud = app.gfx.hud, r = __game.input.menuBtn.getBoundingClientRect(), art = app.art, ring = art && art.ring;
-    if (ring) { art.ring = { ...ring, data: new Uint8ClampedArray(ring.data.length) }; __frame(1, 0); }          // (the chrome ring of the logo is as wide as the screen and goes behind the button on purpose: the letters do not)
+    const app = __app, hud = app.gfx.hud, ui = app.gfx.ui, r = __game.input.menuBtn.getBoundingClientRect();
+    ui.throttle = false; __frame(1, 0);
     const [x0, y0] = app.menu._toInternal(r.left, r.top), [x1, y1] = app.menu._toInternal(r.right, r.bottom);
     let n = 0;
     for (let y = Math.max(0, Math.floor(y0)); y < Math.min(hud.h, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x < Math.min(hud.w, Math.ceil(x1)); x++) if (hud.data[(y * hud.w + x) * 4 + 3]) n++;
-    if (ring) { art.ring = ring; __frame(1, 0); }
+    const q = 3 * ui.k, X = Math.max(0, Math.floor(x0 * q)), Y = Math.max(0, Math.floor(y0 * q)), w = Math.ceil(x1 * q) - X, h = Math.ceil(y1 * q) - Y;
+    if (w > 0 && h > 0) { const d = ui.ctx.getImageData(X, Y, w, h).data; for (let i = 3; i < d.length; i += 4) if (d[i] > 235) n++; }          // (the bloom behind the logo may pass under it: the letters may not)
     return n;
   });
 
