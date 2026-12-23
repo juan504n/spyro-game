@@ -11,6 +11,7 @@ import { vgrad } from '../../../engine/builder.js';
 import { U } from '../../../engine/materials.js';
 import { Rig, setMul, setAlpha } from './common.js';
 import { TAU, flatRot, litBuilder, fluted, strut, latheUV, lerp, damp, clamp } from './geo.js';
+import { phaseOf } from '../phase.js';
 import { derivedTexture, recolor } from './recolor.js';
 
 const SIDES = 6;
@@ -251,7 +252,7 @@ export function createBeacon(assets, opts = {}) {
     setAlpha(mRuneGlow, k * (0.75 + 0.25 * pulse) * dim);
     mRuneGlow.uniforms.uColorMul.value.setRGB(1.0, 0.82, 0.5);
     mRuneGlow.visible = k > 0.001;
-    runeSpin.rotation.y = -t * 0.3 * k;
+    runeSpin.rotation.y = -phaseOf(st, 'rune', t, 0.3 * k);
     setAlpha(mHoop, k * (0.5 + 0.2 * pulse) * dim);
     mHoop.uniforms.uColorMul.value.setRGB(1.0, 0.72, 0.36);
     hoop.rotation.y = t * 0.45;

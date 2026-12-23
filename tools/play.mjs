@@ -8,7 +8,7 @@
 //   at:x,z,yaw          teleport player              day:0.5           set day
 //   cam:x,y,z,tx,ty,tz  fixed free camera            camoff            back to chase camera
 //   key:name            trigger a game event (e.g. key:finale)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { writePNG, upscale } from './png.mjs';

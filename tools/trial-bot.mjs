@@ -7,7 +7,7 @@
 // Besides the plays it holds what the game does with a trial: the lantern of a trial is SEALED (a breath on it lights nothing and the HUD says why), the last step breaks the seal and the lantern is
 // lit a moment later (stats, banner), the trial's own foes pay nothing, each kind's lesson is said once, the aim assist swings to the bells and the wisps and not to the sealed lantern, a saved realm
 // has every seal broken, and what a trial put into the world goes with it (the live decals and billboards are the same after every play as before the first).
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

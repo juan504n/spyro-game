@@ -1,6 +1,7 @@
 // Game: owns the world, the player, the camera and every gameplay system; runs a fixed 60 Hz simulation and
 // interpolates for rendering. app.js drives the high-level flow (title / intro / play / finale).
 import * as THREE from 'three';
+import { objectiveGems } from './objectives/problems.js';
 import { Assets } from './assets.js';
 import { Input } from './input.js';
 import { Collision } from './collision.js';
@@ -79,6 +80,7 @@ export class Game {
     this.dyn.name = 'dynamic';
     this.events = {};
     this.timers = [];
+    this.kept = 0;               // the gems of a restored realm that he has already (what its trials and its task paid: _restore)
     this.stats = { gems: 0, gemsTotal: 400, beacons: 0, beaconsTotal: 5, trials: 0, enemies: 0, bunnies: 0, vases: 0, chests: 0, walls: 0, deaths: 0, time: 0 };
     this.checkpoint = null;
     this.trail = [];             // what happened lately, newest last (note(): the debug readout's TRAIL)
@@ -161,7 +163,8 @@ export class Game {
   /**
    * A realm the hero has already saved, entered again through the homeworld's door, is as he left it: the sun is up, its lanterns burn, the braziers are lit, the mill's gate and
    * the Dawn Gate stand open and the portal over the Great Beacon is open (the way back to Dawnhaven). None of it plays out again (no banners, no finale), and the rest is untouched:
-   * the gems, vases, chests and Snuffers are as on the first visit, so the best gem count can still be improved.
+   * the gems, vases, chests and Snuffers are as on the first visit, so the best gem count can still be improved. What the trials and the realm's task paid is not to be won again: it is his already,
+   * and it counts from the start (or no visit after the first could reach the realm's total).
    */
   _restore() {
     this.day = this.dayTarget = 1;
@@ -170,6 +173,8 @@ export class Game {
     this.beacons?.restore();
     this.objects?.restore();
     this.portals?.restore();
+    this.kept = [...(this.gameplay.trials || []).flatMap((t) => t.gems || []), ...objectiveGems(this.gameplay.objective)].reduce((n, v) => n + v, 0);
+    this.stats.gems += this.kept;
   }
 
   /**
@@ -292,6 +297,7 @@ export class Game {
     p.safe = { x: c.x, y: c.y, z: c.z, yaw: c.yaw };
     p.invulnT = 2;
     this.sparx?.reset();                                   // (a new life starts with gold Sparx, full health)
+    this.sparx?.snapTo?.(p);                               // (... and beside him: he does not streak across the world after him)
     this.cam.snapBehind(p);
     this.audio?.sfx('respawn');
     this.fx.puff(c.x, c.y + 0.5, c.z, 1);
@@ -362,7 +368,7 @@ export class Game {
     }
     const p = this.player;
     if (this.mode === 'play' || this.mode === 'complete') this.stats.time += dt;
-    if (this.mode === 'play' && !this.locked && !this.cam.inCinematic) {
+    if ((this.mode === 'play' || this.mode === 'complete') && !this.locked && !this.cam.inCinematic) {
       // (read here, not in the camera's own update: that runs after this step loop, by which time input.endStep() has cleared the press)
       if (this.input.pressed('camReset')) this.cam.swingBehind(p);
       if (this.input.pressed('camMode')) this.cycleCameraMode();

@@ -7,7 +7,7 @@
 // Besides what the plays do, it holds what the game does with what a foe says: each kind's lesson is put on the HUD once (the first time one has seen the hero), the sounds a play must make are
 // asked for (`hears` of a play: the names go to audio.sfx whether or not the page has made them), and what a foe drew on the floor is taken away with it (the live decals and billboards are the
 // same after every play as before the first). --sounds prints what each play said, --leaks the marks left after each.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

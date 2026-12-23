@@ -219,6 +219,14 @@ export class Fx {
     this.time += dt;
     const cp = camera.position;
     for (const b of Object.values(this.bufs)) b.begin();
+    // (what lasts goes in first - Sparx, the halos, the marks over the foes' heads: when a buffer is full it is a spark that is left out)
+    const hs = this.handles;
+    for (let i = hs.length - 1; i >= 0; i--) {
+      const h = hs[i];
+      if (h.dead) { hs.splice(i, 1); continue; }
+      if (!h.visible || h.alpha <= 0.003) continue;
+      this.bufs[h.pool].push(h.x, h.y, h.z, h.size, h.id, h.color[0], h.color[1], h.color[2], h.alpha, h.rot);
+    }
     const list = this.p;
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i];
@@ -235,13 +243,6 @@ export class Fx {
       if (n > 1) fi = p.overLife ? Math.min(n - 1, Math.floor(t * n)) : p.loop ? Math.floor(p.age * p.fps) % n : Math.min(n - 1, Math.floor(p.age * p.fps));
       const c0 = p.c0, c1 = p.c1;
       this.bufs[p.pool].push(p.x, p.y, p.z, lerp(p.s0, p.s1, t), p.ids[fi], lerp(c0[0], c1[0], t), lerp(c0[1], c1[1], t), lerp(c0[2], c1[2], t), lerp(c0[3], c1[3], t) * (p.pulse ? Math.sin(Math.PI * t) : 1), p.rot);
-    }
-    const hs = this.handles;
-    for (let i = hs.length - 1; i >= 0; i--) {
-      const h = hs[i];
-      if (h.dead) { hs.splice(i, 1); continue; }
-      if (!h.visible || h.alpha <= 0.003) continue;
-      this.bufs[h.pool].push(h.x, h.y, h.z, h.size, h.id, h.color[0], h.color[1], h.color[2], h.alpha, h.rot);
     }
     for (const b of Object.values(this.bufs)) b.end(cp.x, cp.y, cp.z);
     this.decalHalf.update();

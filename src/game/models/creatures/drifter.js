@@ -4,6 +4,7 @@
 // Pose contract (all optional): { speed (it drifts), glow 0..1 (gathering), pulse 0/1 (just pulsed), stun, alert, hurt 0..1, dead 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, bar, triF, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const GLASS = [0.62, 0.86, 0.86], GLASS_HI = [0.86, 1.0, 0.98], GLASS_LO = [0.34, 0.6, 0.66], RIB = [0.5, 0.78, 0.82], CORE = [0.5, 0.95, 1.0], CORE_HI = [1.0, 1.0, 1.0], RIM = [0.3, 0.9, 0.9];
 
@@ -72,7 +73,7 @@ export function createDrifter(assets, opts) {
     S.hurt = damp(S.hurt, clamp(pose.hurt || 0), 30, dt);
     const t = S.time;
     // the bell beats: it squeezes and opens (faster when it drifts, once hard when it pulses, trembling when it gathers)
-    const beat = Math.sin(t * (2.2 + 2 * S.move)) * 0.5 + 0.5;
+    const beat = Math.sin(phaseOf(S, 'beat', t, 2.2 + 2 * S.move)) * 0.5 + 0.5;
     const sq = 0.06 * beat + 0.2 * S.pulse + 0.02 * Math.sin(t * 40) * S.glow;
     bell.scale.set(1 + sq * 0.8, 1 - sq, 1 + sq * 0.8);
     bell.rotation.z = Math.sin(t * 1.3) * 0.06 + 0.1 * S.stun * Math.sin(t * 12);

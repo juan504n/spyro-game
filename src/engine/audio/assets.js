@@ -46,6 +46,13 @@ export function lazyJobs(group, out) {
   return (LAZY_GROUPS[group] || []).map((name) => ({ name, weight: WEIGHT[name] ?? 1, run: () => { out[name] = SFX[name](); } }));
 }
 
+/** The render jobs of a set of sounds, said in plain data (so that it can be sent to the Worker): { set: 'core', songs } the start-up set, { set: 'group', group } a lazy group, { set: 'song', id, variants } a song. */
+export function jobsFor(spec, out) {
+  if (spec.set === 'group') return lazyJobs(spec.group, out);
+  if (spec.set === 'song') return songJobsOf(spec.id, out, { variants: spec.variants });
+  return assetJobs(out, { songs: spec.songs });
+}
+
 /** Approximate bytes of PCM in a results object (Float32). */
 export function pcmBytes(out) {
   let n = 0;

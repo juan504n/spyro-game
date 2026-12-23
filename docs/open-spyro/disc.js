@@ -91,3 +91,20 @@ export async function cueFor(file) {
   const text = `FILE "${file.name}" BINARY\r\n  TRACK 01 ${track}\r\n    INDEX 01 00:00:00\r\n`;
   return new File([text], file.name.replace(/\.[^.]+$/, '') + '.cue', { type: 'text/plain' });
 }
+
+// The disc's own .cue names its .bin files, and the emulator finds them by those names alone: a disc
+// whose files were renamed afterwards (Spyro.bin beside a .cue that says "SPYRO (USA).bin") would boot
+// to a black screen. -> { files: the .bin files under the names the .cue uses, in its order }, or
+// { error: which files are missing }
+export async function filesOfCue(cue, bins) {
+  const named = [...(await cue.text()).matchAll(/^\s*FILE\s+(?:"([^"]+)"|(\S+))/gim)].map((m) => (m[1] || m[2]).replace(/^.*[\\/]/, ''));
+  if (!named.length) return { error: 'This .cue names no file: choose the .bin alone, the page writes a .cue for it.' };
+  const left = [...bins], take = (f) => (f ? left.splice(left.indexOf(f), 1)[0] : null);
+  const found = named.map((n) => take(left.find((f) => f.name === n)));
+  named.forEach((n, i) => { found[i] ||= take(left.find((f) => f.name.toLowerCase() === n.toLowerCase())); });
+  const missing = named.filter((n, i) => !found[i]);
+  if (missing.length && !(missing.length === left.length && (missing.length === 1))) {
+    return { error: `The .cue names ${missing.length === 1 ? 'a file that is' : 'files that are'} not among those chosen: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}. Choose ${missing.length === 1 ? 'it' : 'them'} as well.` };
+  }
+  return { files: named.map((n, i) => { const f = found[i] || left[0]; return f.name === n ? f : new File([f], n, { type: f.type }); }) };
+}

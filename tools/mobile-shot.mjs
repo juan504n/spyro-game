@@ -1,6 +1,6 @@
 // Screenshot the game as a touch phone would see it (touch overlay included).
 //   node tools/mobile-shot.mjs out.png [--w 844 --h 390] [--q "?skip=1"] [--file path/to/built.html]
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);

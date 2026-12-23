@@ -1,5 +1,6 @@
 // Builds the whole game (three.js, engine, procedural art/audio, level) into ONE self-contained HTML file.
 //   node tools/build-single.mjs [out.html]        (default: docs/index.html — also served by GitHub Pages from /docs)
+//   node tools/build-single.mjs --check           writes nothing: is docs/index.html what the source builds now? (exit code 1 if not)
 // Dev-only scenes (src/dev/*) are left out and the audio module is imported statically instead of via import.meta.glob.
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ const out = path.resolve(root, outArg || (artifact ? 'dist/artifact.html' : 'doc
 /** exact-string source patch that fails loudly when the source drifts */
 function patch(src, from, to, file) {
   if (!src.includes(from)) throw new Error(`build-single: patch anchor not found in ${file}:\n${from}`);
-  return src.replace(from, to);
+  return src.replace(from, () => to);           // (a function: a `$` in what is put in is a `$`)
 }
 
 const singleFile = {
@@ -26,6 +27,12 @@ const singleFile = {
       let s = fs.readFileSync(a.path, 'utf8');
       s = patch(s, "const mod = await import(`./dev/${test}.js`);\n    scene = await mod.create(gfx, params);",
         "throw new Error('dev scenes are not part of the single-file build');", 'src/main.js');
+      return { contents: s, loader: 'js', resolveDir: path.dirname(a.path) };
+    });
+    build.onLoad({ filter: /src[\\/]engine[\\/]audio[\\/]synthclient\.js$/ }, (a) => {
+      let s = fs.readFileSync(a.path, 'utf8');
+      s = patch(s, "const makeWorker = () => new Worker(new URL('./synthworker.js', import.meta.url), { type: 'module' });",
+        `const makeWorker = () => new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}], { type: 'text/javascript' })));`, 'src/engine/audio/synthclient.js');
       return { contents: s, loader: 'js', resolveDir: path.dirname(a.path) };
     });
     build.onLoad({ filter: /src[\\/]game[\\/]app\.js$/ }, (a) => {
@@ -39,6 +46,11 @@ const singleFile = {
 };
 
 const t0 = Date.now();
+// the synth's Worker, bundled by itself and carried in the page as text (the game in one file has no second file to load); where a page forbids it the sounds are made on the page (synthclient.js)
+const worker = (await esbuild.build({
+  entryPoints: [path.join(root, 'src/engine/audio/synthworker.js')],
+  bundle: true, write: false, format: 'iife', minify: true, target: 'es2022', legalComments: 'none', logLevel: 'warning', charset: 'ascii',
+})).outputFiles[0].text;
 const res = await esbuild.build({
   entryPoints: [path.join(root, 'src/main.js')],
   bundle: true, write: false, format: 'iife', minify: true, target: 'es2022', legalComments: 'none',
@@ -87,6 +99,12 @@ ${js}
 </body>
 </html>
 `;
+if (argv.includes('--check')) {
+  const plain = (s) => s.replace(/\b([0-9a-f]{7}) \d{4}-\d\d-\d\d\b/g, '$1');      // (the day it was built does not count)
+  const same = fs.existsSync(out) && plain(fs.readFileSync(out, 'utf8')) === plain(html);
+  console.log(same ? `${path.relative(root, out)} is up to date` : `${path.relative(root, out)} is NOT what the source builds: npm run build:single`);
+  process.exit(same ? 0 : 1);
+}
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, html);
 const kb = (Buffer.byteLength(html) / 1024).toFixed(0);

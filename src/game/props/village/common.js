@@ -15,10 +15,6 @@ export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 export const mulc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-export const addv = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const subv = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const scv = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-export const lenv = (a) => Math.hypot(a[0], a[1], a[2]);
 
 /** Standard albedo tints (texture * tint * baked light * 2). 1 = leave the texture alone. */
 export const TINT = {

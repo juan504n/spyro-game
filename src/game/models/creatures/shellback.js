@@ -4,6 +4,7 @@
 // Pose contract (all optional): { speed (the scuttle), attack 0..1 (0.3 raised ... 0.6+ the lunge), raise 0..1, flipped 0..1, dir (+1 / -1: which way it scuttles), stun, alert, hurt 0..1, dead 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, bar, triF, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const CORAL = [0.92, 0.46, 0.4], CORAL_HI = [1.0, 0.66, 0.54], CORAL_LO = [0.6, 0.26, 0.28], PEARL = [0.94, 0.88, 0.84], PEARL_LO = [0.7, 0.62, 0.62];
 const TEAL = [0.18, 0.5, 0.52], TEAL_LO = [0.1, 0.32, 0.38], BLACK = [0.04, 0.03, 0.06], GLINT = [1.0, 1.0, 0.95];
@@ -88,7 +89,7 @@ export function createShellback(assets, opts) {
     S.dir = damp(S.dir, pose.dir < 0 ? -1 : 1, 6, dt);
     const t = S.time, f = S.flipped;
     // the scuttle: the whole shell sways, the legs step in pairs, the claws stay up in front
-    const ph = t * 14 * (0.3 + S.move);
+    const ph = phaseOf(S, 'gait', t, 14 * (0.3 + S.move));
     shell.position.y = Math.abs(Math.sin(ph)) * 0.04 * S.move;
     shell.rotation.z = Math.sin(ph) * 0.05 * S.move * S.dir;
     for (const { leg, s, k } of legs) {

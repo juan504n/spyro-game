@@ -4,6 +4,7 @@
 // Pose contract (all optional): { speed, attack 0..1, alert, stun, hurt 0..1, dead 0..1, t }
 import { U } from '../../../engine/materials.js';
 import { Rig, ellipsoid, spike, bar, triF, setBias, clamp, heal, lerp, sstep, damp, mix3, TAU, nextSeed, seeded } from './rig.js';
+import { phaseOf } from '../phase.js';
 
 const SEA = [0.14, 0.4, 0.42], SEA_HI = [0.3, 0.66, 0.62], SEA_LO = [0.07, 0.22, 0.3], GLASS = [0.7, 0.98, 0.92], GLASS_LO = [0.3, 0.7, 0.72], PEARL = [0.96, 0.94, 0.88], BLACK = [0.03, 0.04, 0.08], FOOT = [0.2, 0.46, 0.44];
 
@@ -63,7 +64,7 @@ export function createUrchin(assets, opts) {
     S.stun = damp(S.stun, clamp(pose.stun || 0), 10, dt);
     S.hurt = damp(S.hurt, clamp(pose.hurt || 0), 30, dt);
     S.alert = damp(S.alert, clamp(pose.alert || 0), 14, dt);
-    const t = S.time, ph = t * 9 * (0.3 + S.move);
+    const t = S.time, ph = phaseOf(S, 'gait', t, 9 * (0.3 + S.move));
     hop.position.y = 0.72 + Math.abs(Math.sin(ph)) * 0.1 * S.move - 0.12 * S.stun;
     ball.rotation.z = Math.sin(ph) * 0.12 * S.move;
     ball.rotation.x = 0.2 * S.attack + 0.15 * S.move;

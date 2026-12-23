@@ -3,7 +3,7 @@
 // leaves the music alone.
 //   node tools/music-test.mjs [world ...]     (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file instead)
 // The worlds are visited in the order given (default: all of them, Vale first); each is entered the way the TRAVEL menu does it (the world is built the real way, behind its loading bar).
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import { travelPlaces } from '../src/game/travel.js';
 
 const BASE = process.env.GV_URL || 'http://127.0.0.1:5173/';

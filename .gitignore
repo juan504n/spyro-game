@@ -2,3 +2,6 @@ node_modules
 dist/
 .DS_Store
 *.log
+# what the tools write where they are run
+/smoke.png
+/terrain-map.png

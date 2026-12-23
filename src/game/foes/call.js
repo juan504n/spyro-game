@@ -5,7 +5,7 @@
 //   idle -> alert -> kite (keep 8 to 12 m) -> cast (1.2 s) -> [a Snuffer comes out of the smoke] -> kite ...
 import { hyp, clamp, bearing, turnTo, loiter, startAlert, stepAlert, kite, goHome } from './core.js';
 
-export const CALL = { alert: 0.42, min: 8, max: 12, walk: 3.0, back: 4.5, panicR: 3.5, panic: 5.5, panicT: 0.8, every: 7.0, first: 1.6, cast: 1.2, warn: 0.8, cap: 3, spot: 2.8, range: 20 };
+export const CALL = { alert: 0.42, min: 8, max: 12, walk: 3.0, back: 4.5, panicR: 3.5, panic: 5.5, panicT: 0.8, every: 7.0, first: 1.6, cast: 1.2, warn: 0.8, cap: 3, spot: 2.8, level: 1.8, range: 20 };
 
 export const call = {
   init(e) { e.minions = []; e.callCd = CALL.first; e.panicT = 0; e.sx = e.x; e.sz = e.z; e.attack = 0; },
@@ -30,6 +30,7 @@ export const call = {
           // the smoke boils up between the foe and the hero, a little to one side
           const to = bearing(e.x, e.z, hero.x, hero.z), side = (ctx.rng() - 0.5) * 3;
           e.sx = e.x + Math.sin(to) * C.spot + Math.cos(to) * side; e.sz = e.z + Math.cos(to) * C.spot - Math.sin(to) * side;
+          if (Math.abs(ctx.floorAt(e.sx, e.sz) - ctx.floorAt(e.x, e.z)) > C.level) { e.sx = e.x; e.sz = e.z; }          // (over the edge of an island, or in a rock: it comes out of the smoke at the caller's own feet)
           e.state = 'cast'; e.st = 0; e.speedNow = 0; e.warned = false;
           ctx.emit('tell', { what: 'call', x: e.sx, z: e.sz, by: e });
         }

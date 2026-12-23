@@ -7,7 +7,7 @@ import { hyp, polar } from './core.js';
 export const SIEGE = { r: 12, enter: 0.7, pause: 1.2, spawnR: 0.78, leave: 3.2, wake: 30 };
 
 export const siege = {
-  init(t) { t.wave = -1; t.live = []; t.pause = 0; t.state = 'idle'; t.left = 0; },
+  init(t) { t.wave = -1; t.live = []; t.pause = 0; t.rest = false; t.state = 'idle'; t.left = 0; },
 
   step(t, dt, ctx) {
     const S = SIEGE, p = ctx.p;
@@ -15,7 +15,7 @@ export const siege = {
     if (t.state === 'solved') return;
     const r = t.r ?? S.r, d = hyp(p.x - t.x, p.z - t.z);
     if (t.state === 'idle') {
-      if (d < r * S.enter && !p.dead) { t.state = 'active'; t.wave = -1; t.pause = 0.6; ctx.emit('start', { by: t }); }
+      if (d < r * S.enter && !p.dead) { t.state = 'active'; t.wave = -1; t.pause = 0.6; t.rest = true; ctx.emit('start', { by: t }); }
       return;
     }
     if (p.dead || d > r * S.leave) {                                                  // (set back, or gone: what is left is put away)
@@ -29,13 +29,15 @@ export const siege = {
     if (t.pause > 0) { t.pause -= dt; if (t.pause > 0) return; }
     if (t.live.length === 0) {
       if (t.wave >= t.waves.length - 1) { t.state = 'solved'; ctx.emit('solved', { by: t }); return; }
+      if (!t.rest) { t.rest = true; t.pause = S.pause; return; }                       // (a breath between the last of one wave and the first of the next)
+      t.rest = false;
       t.wave++;
       const kinds = t.waves[t.wave];
       kinds.forEach((kind, i) => {
         const a = (i / kinds.length) * Math.PI * 2 + t.wave * 0.9 + 0.5, [x, z] = polar(t.x, t.z, a, r * S.spawnR);
         t.live.push(ctx.spawn(kind, x, z, { wild: true, trial: t.id }));
       });
-      t.left = t.live.length; t.pause = S.pause;
+      t.left = t.live.length;
       ctx.emit('wave', { by: t, k: t.wave, n: kinds.length });
     }
   },

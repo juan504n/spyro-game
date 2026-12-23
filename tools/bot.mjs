@@ -1,6 +1,6 @@
 // Reachability QA: drives the real player controller headlessly through every road and objective route.
 // Usage: node tools/bot.mjs [scenario ...]   (default: all)  — needs the dev server on :5173 (GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file instead)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,14 +8,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const want = process.argv.slice(2);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+failOnPageError(page);
 await page.goto((process.env.GV_URL || 'http://127.0.0.1:5173/') + '?skip=1&preserve=1');
 await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
 await page.addScriptTag({ path: path.join(here, 'bot-inject.js') });
 await page.waitForTimeout(1500);
 
 let failed = 0;
+const known = new Set();
 const run = async (name, fn) => {
+  known.add(name);
   if (want.length && !want.includes(name)) return;
   const t0 = Date.now();
   let r;
@@ -366,4 +368,5 @@ await run('one-hit-enemies', () => {
   return { ok, out };
 });
 await browser.close();
+for (const n of want) if (!known.has(n)) { failed++; console.log('FAIL ', n, `there is no such scenario (there are: ${[...known].join(' ')})`); }
 process.exit(failed ? 1 : 0);

@@ -41,6 +41,7 @@ function sanitize(s) {
   if (s.filter !== 'pixel') s.filter = 'smooth';
   if (s.display !== 'wide') s.display = '4:3';
   s.hd = s.hd !== false;
+  s.smoothHeight = [360, 480, 720].includes(s.smoothHeight) ? s.smoothHeight : 0;
   if (!['auto', 'integer', 'fill'].includes(s.scaling)) s.scaling = 'auto';
   s.crt = num(s.crt, 0);
   s.affine = num(s.affine, 0);
@@ -110,7 +111,8 @@ export function frameLayout(devW, devH, s, o = {}) {
       scale = devH / H;
       W = THREE.MathUtils.clamp(Math.round(devW / scale), (H * 4) / 3, H * 2.4);
       W = Math.floor(W / 2) * 2;
-      rect = [0, 0, devW, devH];
+      const rw = devW / scale > H * 2.4 ? Math.round(W * scale) : devW;      // (a window wider than the widest frame, 2.4 to 1, has black at its sides: the picture is not stretched across it)
+      rect = [Math.floor((devW - rw) / 2), 0, rw, devH];
     }
   } else {
     W = Math.round((H * 4) / 3);
@@ -254,10 +256,11 @@ export class Gfx {
 
   /** One-click looks: 'smooth' (filtered, 480p, no dither / wobble) or 'ps1' (authentic 240p artefacts). */
   setLook(look) {
-    const touch = this.settings.display === 'wide' && this.settings.height === 360;
-    Object.assign(this.settings, look === 'ps1'
+    const s = this.settings;
+    if (this.look === 'smooth' && s.height > 240) s.smoothHeight = s.height;                       // (what he plays the smooth look at is what he comes back to)
+    Object.assign(s, look === 'ps1'
       ? { filter: 'pixel', height: 240, dither: 1, snap: 1, affine: 1 }
-      : { filter: 'smooth', height: touch ? 360 : 480, dither: 0, snap: 0, affine: 0 });
+      : { filter: 'smooth', height: s.smoothHeight || (isTouchDevice() ? 360 : 480), dither: 0, snap: 0, affine: 0 });
     saveSettings(this.settings);
     this.applySettings();
     this.resize(true);

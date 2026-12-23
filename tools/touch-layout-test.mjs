@@ -12,7 +12,8 @@ let failed = 0;
 const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS' : 'FAIL', name, detail || ''); };
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 
-/** the frame layout as it was before the touch layout existed (the reference: every window it covered must come out the same) */
+/** the frame layout as it was before the touch layout existed (the reference: every window it covered must come out the same), but for one thing put right since:
+ *  a window wider than the widest frame (2.4 to 1) had the picture stretched across it, and has black at its sides now */
 function oldLayout(devW, devH, s) {
   const H = s.height;
   let W, scale, rect;
@@ -30,7 +31,8 @@ function oldLayout(devW, devH, s) {
       scale = devH / H;
       W = THREE.MathUtils.clamp(Math.round(devW / scale), (H * 4) / 3, H * 2.4);
       W = Math.floor(W / 2) * 2;
-      rect = [0, 0, devW, devH];
+      const rw = devW / scale > H * 2.4 ? Math.round(W * scale) : devW;
+      rect = [Math.floor((devW - rw) / 2), 0, rw, devH];
     }
   } else {
     W = Math.round((H * 4) / 3);

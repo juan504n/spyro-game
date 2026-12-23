@@ -1,7 +1,7 @@
 // Headless screenshot helper.  Usage:
 //   node tools/shot.mjs "?test=pipeline" out.png [--wait 1500] [--internal] [--scale 3] [--w 1280 --h 720] [--eval "js"]
 // --internal saves the exact 320x240 (post-dither) frame upscaled by --scale; otherwise a full-page screenshot.
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import { writePNG, upscale } from './png.mjs';
 

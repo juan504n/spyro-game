@@ -1,14 +1,14 @@
 // Gem pickup sound regression test (game side): the audio is stubbed, so this checks WHAT the game asks for —
 // the chime, its volume and the pitch ladder of a quick run of pickups — not how it sounds.
 //   node tools/gem-sound-test.mjs      (needs the dev server on :5173, GV_HMR=0 recommended)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+failOnPageError(page);
 await page.goto('http://127.0.0.1:5173/?skip=1&preserve=1');
 await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
 await page.addScriptTag({ path: path.join(here, 'bot-inject.js') });

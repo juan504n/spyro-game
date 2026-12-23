@@ -1,7 +1,7 @@
 // Evaluate a JS expression / file in the booted game page and print the JSON result.
 // Usage: node tools/probe.mjs "<js expression | path/to/file.js>" [--q "?skip=1"] [--wait 1200]
 // The expression may use window.__game / window.__app; a file's contents are wrapped as an async function body ("return" allowed).
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 
 const args = process.argv.slice(2);

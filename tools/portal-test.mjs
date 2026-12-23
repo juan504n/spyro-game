@@ -2,7 +2,7 @@
 // receives him, and the door there takes him back to the vale, restored (and the portal over the lantern takes him home again). Real keys and the real loop; between the steps the app's clock is
 // run forward in 1/30 s steps so a trip does not wait in real time (a world is still built the real way, behind the loading bar).
 //   node tools/portal-test.mjs      (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file instead)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import { homecoming, homeOk } from './lib/homecoming.mjs';
 
 const BASE = process.env.GV_URL || 'http://127.0.0.1:5173/';

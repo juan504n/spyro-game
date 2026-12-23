@@ -1,14 +1,14 @@
 // Full story playthrough with the real controller (fast-forwarded, no rendering): every beacon, the brazier puzzle,
 // the sky-isle glide chain, the Dawn Gate barrier, the observatory climb and the sunrise finale.
 // Usage: node tools/playthrough.mjs    — needs the dev server on :5173 (GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file instead)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
-page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+failOnPageError(page);
 await page.goto((process.env.GV_URL || 'http://127.0.0.1:5173/') + '?skip=1&preserve=1');
 await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
 await page.addScriptTag({ path: path.join(here, 'bot-inject.js') });
@@ -204,8 +204,15 @@ await run('8 observatory + finale', () => {
   const r = __pt.route(pts, { tol: 1.7, timeout: 10 });
   if (!r.ok) return { ...r, phase: 'stair', y: +G.player.y.toFixed(1) };
   const f = __pt.burn(b.x, b.z, () => b.litFlag, { tol: 3.0, timeout: 12 });
-  for (let i = 0; i < 40; i++) __bot.tick(10);
-  return { ...f, y: +G.player.y.toFixed(1), beacons: G.stats.beacons, mode: G.mode, appState: __app.state };
+  // the last lantern: the dawn comes up (the finale), the tally, the way home open, and all of it saved
+  const seen = new Set();
+  const update = Object.getPrototypeOf(__app).update;                    // (the bot has put the app's own loop to sleep: here it runs again, step by step)
+  __bot.ctl.mx = __bot.ctl.my = 0; G.externalPoll = true;
+  for (let i = 0; i < 6000 && __app.state !== 'results'; i++) { update.call(__app, 1 / 60); seen.add(__app.state); }
+  const save = ((JSON.parse(localStorage.getItem('gloaming-vale/progress/v1') || '{}').realms) || {}).gloaming || {};
+  const o = { finale: seen.has('finale'), results: __app.state === 'results', all: G.stats.beacons === G.stats.beaconsTotal, saved: save.done === true && save.gems === G.stats.gems && save.gemsTotal === G.stats.gemsTotal, day: +G.day.toFixed(2) };
+  const good = f.ok && o.finale && o.results && o.all && o.saved && o.day > 0.95;
+  return { ...f, ok: good, ...o, y: +G.player.y.toFixed(1), beacons: G.stats.beacons, mode: G.mode, appState: __app.state };
 });
 
 await browser.close();

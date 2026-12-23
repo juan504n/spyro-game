@@ -12,7 +12,10 @@
     "lint:props": "node tools/prop-lint.mjs",
     "vendor:emulatorjs": "node tools/vendor-emulatorjs.mjs",
     "test:open-spyro": "node tools/open-spyro-test.mjs",
-    "qa": "node tools/prop-lint.mjs && node tools/debuginfo-test.mjs && node tools/bot.mjs && node tools/playthrough.mjs"
+    "test": "node tools/run-tests.mjs headless",
+    "test:browser": "node tools/run-tests.mjs browser",
+    "test:long": "node tools/run-tests.mjs long",
+    "qa": "npm test && npm run test:browser"
   },
   "dependencies": {
     "three": "^0.186.1"

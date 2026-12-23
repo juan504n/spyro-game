@@ -5,13 +5,13 @@
 // needs a BIOS, it also makes a stand-in BIOS of its own: 512 KB whose reset code paints the screen
 // the same way (Beetle PSX boots the BIOS first, so that is what shows, at the upscaled size).
 //   node tools/open-spyro-test.mjs
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inspectDisc, cueFor, RETAIL_EXE } from '../docs/open-spyro/disc.js';
+import { inspectDisc, cueFor, filesOfCue, RETAIL_EXE } from '../docs/open-spyro/disc.js';
 import { FPS60, patchFits } from '../docs/open-spyro/patches.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -178,6 +178,7 @@ fs.writeFileSync(path.join(tmp, 'scph-test.bin'), standInBios());
   const other = Buffer.from(exe); other.writeUInt32LE(0x24110003, 2048 + 0x2224);
   fs.writeFileSync(path.join(tmp, 'Other.bin'), raw2352(iso([{ name: 'SYSTEM.CNF', data: cnf }, { name: RETAIL_EXE, data: other }])));
 }
+fs.writeFileSync(path.join(tmp, 'Renamed.cue'), 'FILE "Spyro the Dragon (USA).bin" BINARY\r\n  TRACK 01 MODE2/2352\r\n    INDEX 01 00:00:00\r\n');
 fs.writeFileSync(path.join(tmp, 'Multi.cue'), 'FILE "Multi (Track 1).bin" BINARY\r\n  TRACK 01 MODE2/2352\r\n    INDEX 01 00:00:00\r\nFILE "Multi (Track 2).bin" BINARY\r\n  TRACK 02 AUDIO\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:02:00\r\n');
 
 // ---- the inspector, in Node ----
@@ -193,6 +194,14 @@ check(!patchFits(FPS60, changed), 'the 60 fps patch refuses an executable whose 
 const cue = await (await cueFor(new File([bin], 'TestDisc.bin'))).text();
 check(/FILE "TestDisc\.bin" BINARY/.test(cue) && /TRACK 01 MODE2\/2352/.test(cue), 'a lone .bin gets a MODE2/2352 .cue');
 check(/TRACK 01 MODE1\/2048/.test(await (await cueFor(new File([image], 'TestDisc.iso'))).text()), 'a 2048-byte .iso gets a MODE1/2048 .cue');
+
+{ // the .cue and the .bin files beside it
+  const sheet = (...names) => new File([names.map((n, i) => `FILE "${n}" BINARY\r\n  TRACK 0${i + 1} MODE2/2352\r\n    INDEX 01 00:00:00\r\n`).join('')], 'x.cue');
+  const f = (n) => new File(['x' + n], n), names = async (c, ...b) => { const r = await filesOfCue(c, b.map(f)); return r.error ? 'error: ' + r.error : (await Promise.all(r.files.map(async (x) => `${x.name}<${(await x.text()).slice(1)}`))).join(' '); };
+  check(await names(sheet('A.bin'), 'A.bin') === 'A.bin<A.bin' && await names(sheet('a 1.bin', 'a 2.bin'), 'a 2.bin', 'a 1.bin') === 'a 1.bin<a 1.bin a 2.bin<a 2.bin', 'the tracks of a .cue are taken in its order, whatever order they were chosen in');
+  check(await names(sheet('GAME (USA).bin'), 'spyro.bin') === 'GAME (USA).bin<spyro.bin' && await names(sheet('Game.BIN'), 'game.bin') === 'Game.BIN<game.bin' && await names(sheet('C:\\\\rips\\\\G.bin'), 'G.bin') === 'G.bin<G.bin', 'a renamed .bin goes in under the name its .cue uses');
+  check(/^error: .*t2\.bin, t3\.bin/.test(await names(sheet('t1.bin', 't2.bin', 't3.bin'), 't1.bin')) && /^error/.test(await names(sheet('t1.bin', 't2.bin'), 'x.bin', 'y.bin')) && /^error/.test(await names(new File(['REM'], 'x.cue'), 'x.bin')), 'a .cue whose tracks are not all there is refused, with their names');
+}
 
 // ---- the page, in Chromium ----
 const docs = path.join(root, 'docs');
@@ -237,7 +246,7 @@ async function run(files, label, { expectRemembered = false, context = null, gfx
     await page.click('#play-remembered');
   } else {
     await page.setInputFiles('#file', files.map((f) => path.join(tmp, f)));
-    await page.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent), null, { timeout: 30000 });
+    await page.waitForFunction(() => { const v = document.getElementById('verdict').textContent.trim(); return v && !/Reading/.test(v); }, null, { timeout: 30000 });          // (empty: it has not begun to read yet)
     const verdict = await page.textContent('#verdict');
     check(/modified/.test(verdict) && /SCUS_942\.28/.test(verdict), `${label}: verdict says a modified SCUS_942.28 (“${verdict.slice(0, 70)}…”)`);
     await page.click('#play');
@@ -262,6 +271,7 @@ async function run(files, label, { expectRemembered = false, context = null, gfx
 const ctx = await run(['TestDisc.bin', 'TestDisc.cue'], 'bin + cue');
 await run([], 'remembered disc', { expectRemembered: true, context: ctx });
 await ctx.close();
+await (await run(['TestDisc.bin', 'Renamed.cue'], 'renamed .bin + .cue')).close();
 await (await run(['Multi.cue', 'Multi (Track 1).bin', 'Multi (Track 2).bin'], 'multi-track set')).close();
 await (await run(['TestDisc.bin'], 'standard + smooth filter + overclock', { gfx: { look: 'standard', filter: 'smooth', overclock: true } })).close();
 // HD: Beetle PSX boots the stand-in BIOS, which paints the screen; the emulator renders it at 2x and 4x.
@@ -276,7 +286,7 @@ await (await run(['TestDisc.bin', 'TestDisc.cue'], 'HD 2x + 60 fps', { gfx: { lo
   await page.goto(url);
   await page.check('#fps60');
   await page.setInputFiles('#file', path.join(tmp, 'Other.bin'));
-  await page.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => { const v = document.getElementById('verdict').textContent.trim(); return v && !/Reading/.test(v); }, null, { timeout: 30000 });
   await page.click('#play');
   await page.waitForSelector('#fps-note', { state: 'visible', timeout: 10000 });
   check(/differs/.test(await page.textContent('#fps-note')) && !(await page.evaluate(() => document.body.classList.contains('playing'))), '60 fps refuses a disc whose code differs, and says why');
@@ -288,7 +298,7 @@ await (await run(['TestDisc.bin', 'TestDisc.cue'], 'HD 2x + 60 fps', { gfx: { lo
   const page = await browser.newPage();
   await page.goto(`http://open-spyro.test:${port}/open-spyro/`);
   await page.setInputFiles('#file', path.join(tmp, 'TestDisc.bin'));
-  await page.waitForFunction(() => !/Reading/.test(document.getElementById('verdict').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => { const v = document.getElementById('verdict').textContent.trim(); return v && !/Reading/.test(v); }, null, { timeout: 30000 });
   check(/over https/.test(await page.textContent('#verdict')), 'plain http: the verdict names the boot executable and asks for https to compare it');
   await page.close();
 }

@@ -11,6 +11,7 @@
 import { U } from '../../../engine/materials.js';
 import { Rig, setMul, setAlpha } from './common.js';
 import { TAU, litBuilder, lerp, damp, clamp, smooth } from './geo.js';
+import { phaseOf } from '../phase.js';
 
 const PEDESTAL = 1.1;                                  // the pedestal under him (props/village/court.js guardian_dais): the model's origin is its top, the brain's heights are over the dais
 const VIOLET = [0.62, 0.45, 1.0], GOLD = [1.0, 0.82, 0.42];
@@ -24,7 +25,6 @@ export function createGuardian(assets, opts = {}) {
 
   // ---- materials ---------------------------------------------------------------------------------------------------
   const mStone = rig.lit('tower_stone', { double: true });
-  const mBrick = rig.lit('brick');
   const mDark = rig.lit('cliff_bare', { double: true });
   const mBrass = rig.lit('metal_brass', { double: true });
   const mRune = rig.glow('rune_ring', { double: true });                // the plaques
@@ -155,7 +155,7 @@ export function createGuardian(assets, opts = {}) {
       cage[j].position.set(Math.cos(a) * st.ring, 0.55, Math.sin(a) * st.ring);
     }
     // the stone and the brass: lifted a little in the dusk, as every lit model is
-    setMul(mStone, [ex * 0.95, ex * 0.95, ex * 1.05]); setMul(mBrick, [ex, ex, ex]); setMul(mDark, [ex * 0.9, ex * 0.9, ex]); setMul(mBrass, [ex * lerp(0.8, 1.1, st.freedK), ex * lerp(0.78, 1.0, st.freedK), ex * lerp(0.8, 0.72, st.freedK)]);
+    setMul(mStone, [ex * 0.95, ex * 0.95, ex * 1.05]); setMul(mDark, [ex * 0.9, ex * 0.9, ex]); setMul(mBrass, [ex * lerp(0.8, 1.1, st.freedK), ex * lerp(0.78, 1.0, st.freedK), ex * lerp(0.8, 0.72, st.freedK)]);
     // the runes: violet and dim while he is asleep, bright awake, gold once he is free
     const rc = mix3(VIOLET, GOLD, st.freedK), pulse = 0.5 + 0.5 * Math.sin(t * 1.9);
     for (const m of [mRune, mWrist]) { m.uniforms.uColorMul.value.setRGB(rc[0], rc[1], rc[2]); setAlpha(m, (0.18 + 0.7 * st.awakeK + 0.12 * pulse * st.awakeK) * (1 - 0.25 * day)); }
@@ -264,7 +264,7 @@ export function createGuardianFist(assets, opts = {}) {
     mGlow.uniforms.uColorMul.value.setRGB(c[0], c[1], c[2]);
     setAlpha(mGlow, st.glowK * (0.2 + 0.14 * pulse) * (1 - 0.25 * day));
     cr.position.y = 2.55 + 0.12 * Math.sin(st.t * 3.1) * st.glowK;
-    cr.rotation.y = st.t * (0.6 + 1.6 * st.glowK);
+    cr.rotation.y = phaseOf(st, 'spin', st.t, 0.6 + 1.6 * st.glowK);
     cr.scale.setScalar(Math.max(0.01, 1 - st.crack * 1.6) * (0.9 + 0.12 * st.glowK));
     halves[0].rotation.z = 0.7 * st.crack; halves[1].rotation.z = -0.7 * st.crack;
     halves[0].position.x = -0.9 * st.crack; halves[1].position.x = 0.9 * st.crack;

@@ -3,7 +3,7 @@
 // collider wireframes switch on and off, errors are logged and shown, the mode is remembered, and none of it gets in the way of touches.
 //   node tools/debug-test.mjs         (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file;
 //                                      GV_SHOTS=/some/dir also saves screenshots)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium, failOnPageError } from './lib/browser.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -30,7 +30,7 @@ const check = (name, ok, detail) => { if (!ok) failed++; console.log(ok ? 'PASS'
 async function open(url, vp, opts = {}) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, ...opts });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log('[pageerror]', e.message.slice(0, 300)));
+  failOnPageError(page);
   await page.goto(base + url);
   await page.waitForFunction(() => window.__ready || window.__error, null, { timeout: 120000 });
   await page.waitForTimeout(1500);

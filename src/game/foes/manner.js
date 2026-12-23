@@ -24,7 +24,8 @@ function swing(s) {
   return 0;
 }
 
-const end = (e) => { e.manner = null; e.mAttack = 0; e.mMoon = 0; };
+/** a foe leaves off whatever it was at (it is struck, or it has seen the hero) */
+export const endManner = (e) => { e.manner = null; e.mAttack = 0; e.mMoon = 0; };
 
 /**
  * One step of a foe's manners while it is idle. `noticed`: the hero is within its sight. Returns true when it is busy with a manner (the caller leaves it alone this step: no loitering, no alarm),
@@ -42,12 +43,12 @@ export function mannerIdle(e, dt, ctx, noticed) {
       m.t -= dt;
       e.yaw = turnTo(e.yaw, bearing(e.x, e.z, hero.x, hero.z) + Math.PI, 9, dt);
       e.mMoon = 1; e.mAttack = 0;
-      if (m.t <= 0) { end(e); e.mooned = true; return false; }
+      if (m.t <= 0) { endManner(e); e.mooned = true; return false; }
       return true;
     }
     // a squabble
     const o = m.with;
-    if (noticed || !o || !ctx.alive(o) || o.state !== 'idle' || !o.manner || o.manner.with !== e) { end(e); e.mCd = between(ctx.rng(), M.cd); return false; }
+    if (noticed || !o || !ctx.alive(o) || o.state !== 'idle' || !o.manner || o.manner.with !== e) { endManner(e); e.mCd = between(ctx.rng(), M.cd); return false; }
     const dx = o.x - e.x, dz = o.z - e.z, d = hyp(dx, dz);
     e.yaw = turnTo(e.yaw, bearing(e.x, e.z, o.x, o.z), 8, dt);
     m.t -= dt;
@@ -64,7 +65,7 @@ export function mannerIdle(e, dt, ctx, noticed) {
       m.next -= dt;
       if (m.next <= 0 && d < M.near + 1.2) m.s = 0;
     }
-    if (m.t <= 0 && m.s < 0) { end(e); e.mCd = between(ctx.rng(), M.cd); }
+    if (m.t <= 0 && m.s < 0) { endManner(e); e.mCd = between(ctx.rng(), M.cd); }
     return !!e.manner;
   }
   e.mMoon = 0; e.mAttack = 0;

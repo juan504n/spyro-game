@@ -13,13 +13,13 @@
 //     exceeds full scale, even in a 200-trigger gem burst; the voice pool stays under its cap,
 //   - the day/night crossfade is equal-power (cos^2 + sin^2 = 1),
 //   - setMuffled() low-passes world sounds but lets UI sounds through unfiltered.
-// Playwright is the global install; chromium is launched with autoplay allowed. Exit code 1 on failure.
+// Playwright is found by lib/browser.mjs; chromium is launched with autoplay allowed. Exit code 1 on failure.
 
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runs = Number((process.argv.find((a) => a.startsWith('--runs=')) || '--runs=1').slice(7));
@@ -510,6 +510,37 @@ for (let run = 0; run < runs; run++) {
     if (errs.length) report.errors.push(...errs.map((e) => `song ${mode} init: ${e}`));
     await p3.close();
   }
+  // (a page that forbids workers makes the sounds itself, and one whose worker breaks down goes on by itself: the same set of sounds either way)
+  report.workerState = await page.evaluate(() => window.audio._debug.worker);
+  if (report.workerState !== 'on') report.errors.push(`the sounds were not made in the Worker (${report.workerState})`);
+  const made = async (label, spoil) => {
+    const p4 = await browser.newPage();
+    await p4.addInitScript(spoil);
+    await p4.goto(`http://127.0.0.1:${port}/`);
+    await p4.waitForFunction(() => window.__ready === true, null, { timeout: 15000 });
+    await p4.mouse.click(10, 10);
+    const got = await p4.evaluate(async () => {
+      const A = window.audio, seen = [];
+      let tick = performance.now(), gap = 0;
+      const t = setInterval(() => { const n = performance.now(); gap = Math.max(gap, n - tick); tick = n; }, 1);
+      await A.init((f) => seen.push(f));
+      await A.load('guardian');
+      clearInterval(t);
+      const sum = (b) => { let s = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i += 7) s += Math.abs(d[i]); } return `${b.length}/${b.sampleRate}/${s.toFixed(3)}`; };
+      return { ready: A.ready, gap, worker: A._debug.worker, ends: seen.at(-1), falls: seen.some((v, i) => i && v < seen[i - 1]), sounds: Object.fromEntries(A._debug.buffers.map((k) => [k, sum(A._debug.bufferOf(k))])) };
+    });
+    await p4.close();
+    if (!got.ready || got.ends !== 1 || got.falls) report.errors.push(`${label}: ready ${got.ready}, progress ended at ${got.ends}${got.falls ? ' and went back' : ''}`);
+    return got;
+  };
+  const inWorker = await made('with a Worker', () => {});
+  const [byPage, broken] = await Promise.all([made('without a Worker', () => { delete window.Worker; }), made('with a Worker that breaks down', () => { const W = window.Worker; window.Worker = class extends W { constructor(u, o) { super(u, o); const t = setTimeout(() => this.dispatchEvent(new ErrorEvent('error')), 500); void t; } }; })]);
+  if (byPage.worker !== 'none') report.errors.push(`without a Worker the audio says "${byPage.worker}"`);
+  for (const [label, o] of [['without a Worker', byPage], ['with one that breaks down', broken]]) {
+    const names = Object.keys({ ...inWorker.sounds, ...o.sounds }), differ = names.filter((k) => inWorker.sounds[k] !== o.sounds[k]);
+    if (!names.length || differ.length) report.errors.push(`${label} the sounds are not the same as the Worker's: ${differ.slice(0, 6).join(', ')} (${differ.length} of ${names.length})`);
+  }
+  report.gaps = { worker: inWorker.gap, page: byPage.gap };
   report.consoleErrors = bad;
   report.consoleWarnings = warns;
   if (bad.length) report.errors.push(...bad.map((b) => 'console ' + b));
@@ -530,6 +561,7 @@ else {
     console.log(`  muffle test (loudest RMS at output): ui_move ${r.muffle.uiOpen.toFixed(3)} -> ${r.muffle.uiMuf.toFixed(3)} (bypasses), gem_red ${r.muffle.gemOpen.toFixed(3)} -> ${r.muffle.gemMuf.toFixed(3)} (filtered)`);
     console.log('  crossfade (day, dusk gain, dawn gain, power): ' + r.crossfade.map((p) => `${p.d}: ${p.night.toFixed(3)}/${p.day.toFixed(3)}/${p.sum.toFixed(3)}`).join('  '));
     console.log('  songs made on demand (the first colouring, then the whole): ' + Object.entries(r.songs || {}).filter(([k, v]) => v.ms !== undefined).map(([k, v]) => `${k} ${v.ms.toFixed(0)} ms${v.wholeMs ? ' / ' + v.wholeMs.toFixed(0) + ' ms' : ''}${v.files ? ' (' + v.files + ' loops)' : ''}`).join(', '));
+    console.log(`  the page's longest wait while the sounds are made: ${r.gaps.worker.toFixed(0)} ms with the Worker, ${r.gaps.page.toFixed(0)} ms without`);
     if (r.notes.length) console.log('  notes: ' + r.notes.join(' | '));
     console.log(r.errors.length ? '  FAILURES:\n    ' + r.errors.join('\n    ') : '  all checks passed');
   });

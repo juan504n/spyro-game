@@ -4,7 +4,7 @@
 // on it: grounded, alive, unhurt, facing the way the place says with the camera behind him, the place's name on the banner, the place his checkpoint (a death brings him back there).
 //   node tools/travel-test.mjs      (needs the dev server on :5173, GV_HMR=0 recommended; GV_URL=file:///.../docs/index.html tests a built file instead;
 //                                    GV_ONLY=title|pause|sweep|mouse|touch|portrait (or the same as the first argument) runs just that part; GV_SHOTS=/some/dir also saves screenshots)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { TRAVEL, travelPlaces, findPlace } from '../src/game/travel.js';

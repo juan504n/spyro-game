@@ -21,6 +21,7 @@ import { T, rr, panel, txt, measure } from '../engine/uikit.js';
 import { drawText } from '../engine/textures/font.js';
 import { U, setTextureHD } from '../engine/materials.js';
 import { HD } from '../engine/textures/hd/index.js';
+import { fatal, explain } from '../engine/fatal.js';
 
 const GOLD = ['#fff4b0', '#ffc03c', '#e07818'];
 const LILAC = ['#f4eeff', '#b8a8e8'];
@@ -55,6 +56,13 @@ async function loadAudio() {
     console.warn('audio module unavailable:', e && e.message);
     return null;
   }
+}
+
+/** a world could not be built: there is nothing left to draw, so the page says so and offers to load again (what has been restored is saved) */
+function buildFailed(e, headline) {
+  console.error(e);
+  window.__error = String((e && e.stack) || e);
+  fatal(headline, `${explain(e)}\n\nReloading the page usually fixes it. The realms you restored are saved.`);
 }
 
 class App {
@@ -252,9 +260,13 @@ class App {
   startFinale() {
     const g = this.game;
     if (this.state === 'finale') return;
+    this._noteDone();                      // (saved now, not when the results come up: a page closed in the middle of the sunrise keeps the realm)
+    // (the last lantern caught as he was already on his way out, under the fade: a trip to another world goes on - the realm is restored when he comes back - and a hop within this one plays the sunrise when it is over)
+    if (this.state === 'traveling') { if (this.travel && this.travel.hop) this.travel.then = () => this.startFinale(); return; }
     this.state = 'finale';
     g.mode = 'finale';
     g.player.locked = true;
+    g.player.guarded = true;               // (he is held still for the whole of it: nothing may hurt him, however many Snuffers stood round the last lantern)
     g.player.cheer = false;
     const b = this._finalBeacon(g), W = g.words;
     g.dayTarget = 1;
@@ -272,6 +284,12 @@ class App {
     g.player.cheer = true;
   }
 
+  /** the realm is restored for good: Dawnhaven's door to it shines gold from now on */
+  _noteDone() {
+    const g = this.game, st = g.stats;
+    noteRealmDone(this.progress, g.realm.id, { gems: st.gems, gemsTotal: st.gemsTotal, time: st.time });
+  }
+
   showResults() {
     const g = this.game;
     this.state = 'results';
@@ -282,7 +300,7 @@ class App {
     const st = g.stats;
     const pct = st.gems / st.gemsTotal;
     this.results = { pct, stars: pct >= 0.95 ? 3 : pct >= 0.6 ? 2 : 1 };
-    noteRealmDone(this.progress, g.realm.id, { gems: st.gems, gemsTotal: st.gemsTotal, time: st.time });     // (restored for good: Dawnhaven's door to it shines gold from now on)
+    this._noteDone();                      // (again: the gems that flew to him since the last lantern was lit count)
     // hold the final wide shot of the sunrise sweep
     const shot = finaleShot(g, this._finalBeacon(g), this._exitPortal(g)?.def || null);
     g.cam.playCinematic(() => shot(13, 1), 1e9);
@@ -296,6 +314,8 @@ class App {
     g.cam.stopCinematic();
     g.cam.snapBehind(g.player);
     g.player.locked = false;
+    g.player.guarded = false;
+    g.player.invulnT = Math.max(g.player.invulnT, 2);              // (a moment before what stands beside him may strike)
     g.player.cheer = false;
     g.hud.visible = true;
     const exit = this._exitPortal(g);
@@ -322,10 +342,15 @@ class App {
   startEnding() {
     const g = this.game, B = g.boss, p = g.player, W = g.hud;
     if (!B || this.state === 'ending' || this.state === 'credits' || this.state === 'endresults') return;
+    if (this.state === 'traveling') {                             // (on his way out already: he is freed all the same; a hop within the Court plays the ending when it is over)
+      noteGuardianFreed(this.progress, { gems: g.stats.gems, gemsTotal: g.stats.gemsTotal, time: B.fightTime, deaths: g.stats.deaths, hits: B.hitsTaken });
+      if (this.travel && this.travel.hop) this.travel.then = () => this.startEnding();
+      return;
+    }
     this.state = 'ending';
     g.mode = 'ending';
     g.locked = p.locked = true;
-    p.invulnT = 99; p.chargeT = 0; p.flameT = 0;
+    p.guarded = true; p.chargeT = 0; p.flameT = 0;
     W.hintState = null;
     g.dayTarget = 1;
     noteGuardianFreed(this.progress, { gems: g.stats.gems, gemsTotal: g.stats.gemsTotal, time: B.fightTime, deaths: g.stats.deaths, hits: B.hitsTaken });
@@ -400,7 +425,7 @@ class App {
     g.cam.stopCinematic();
     g.cam.snapBehind(g.player);
     g.player.locked = false; g.locked = false;
-    g.player.invulnT = 2;
+    g.player.guarded = false; g.player.invulnT = 2;
     g.hud.visible = true;
     g.hud.banner('FREE ROAM', g.words.freeRoam, 4.6);
   }
@@ -453,7 +478,7 @@ class App {
       const total = Object.values(this.progress.realms || {}).reduce((n, r) => n + ((r && r.gems) | 0), 0);
       return new LoadScreen(this.assets, this.gfx, {
         title: homeBound ? 'RETURNING HOME...' : `ENTERING ${dest.name}...`,
-        treasure: from ? st.gems | 0 : 0, total, env: dest.level && dest.level.environment,
+        treasure: from ? Math.max(0, (st.gems | 0) - (g.kept | 0)) : 0, total, env: dest.level && dest.level.environment,
         restored: dest.kind === 'realm' && from === 'home' && !!(this.progress.realms[id] && this.progress.realms[id].done), audio: this.audio,
       });
     } catch (e) { console.warn('loading screen failed', e); return null; }
@@ -486,7 +511,7 @@ class App {
     old.dispose();
     this.load = { frac: 0, label: REALMS[tr.id].kind === 'homeworld' ? 'ENTERING DAWNHAVEN' : 'ENTERING THE REALM' };
     let game;
-    try { game = await this._build(tr.id, tr.from, !!(tr.at && tr.at.rematch)); } catch (e) { console.error(e); window.__error = String((e && e.stack) || e); return; }
+    try { game = await this._build(tr.id, tr.from, !!(tr.at && tr.at.rematch)); } catch (e) { buildFailed(e, `${REALMS[tr.id].name} COULD NOT BE BUILT`); return; }
     if (tr.ls) await tr.ls.finish();                    // (it stays until the gems have been seen, then goes to white)
     this._adopt(game);
     if (tr.ls) { tr.ls.dispose(); tr.ls = null; }
@@ -522,6 +547,7 @@ class App {
     else if (g.realm.kind === 'homeworld') g.hud.hint(`${realmsDone(this.progress)} OF ${DOORS.length} REALMS RESTORED  -  TALK TO THE ELDER AND FIND THE SECRETS`, 6.5);
     else if (g.restored) g.hud.hint(g.words.restoredHint, 6.5);
     if (g.gateMode === 'ceremony' && !tr.hop) this._gateCeremony(g);
+    tr.then?.();
   }
 
   /**
@@ -599,6 +625,9 @@ class App {
 
   /** no pause (and so no TRAVEL) while he is dying or riding a portal's beam: a trip begun then fights the respawn's fade, or is undone by the ride's own arrival */
   _canPause() { const g = this.game; return !g.hud.talking && !g.player.dead && !g.portals?.busy; }
+
+  /** the graphics device has gone (main.js watchContext): the game waits for it on the pause page, as when the tab is hidden */
+  onContextLost() { if (this.state === 'play' && this.game && this._canPause()) this.openPause(); }
 
   openPause() {
     const g = this.game;
@@ -772,7 +801,7 @@ class App {
       title: 'GRAPHICS', width: 260,
       items: [
         { type: 'choice', label: 'DISPLAY', options: ['4:3', 'wide'], labels: ['4:3 CLASSIC', 'WIDESCREEN'], get: () => gfx.settings.display, set: set('display') },
-        { type: 'choice', label: 'LOOK', options: ['smooth', 'ps1', 'custom'], labels: ['SMOOTH', 'PS1 AUTHENTIC', 'CUSTOM'], get: () => gfx.look, set: (i, opts) => { if (opts[i] !== 'custom') gfx.setLook(opts[i]); } },
+        { type: 'choice', label: 'LOOK', options: ['smooth', 'ps1', 'custom'], labels: ['SMOOTH', 'PS1 AUTHENTIC', 'CUSTOM'], get: () => gfx.look, set: (i, opts) => { const to = opts[i], from = gfx.look; gfx.setLook(to !== 'custom' ? to : from === 'ps1' ? 'smooth' : 'ps1'); } },        // (CUSTOM is what the other rows make of it, not a thing to choose: a step onto it goes on to the next look)
         { type: 'choice', label: 'RESOLUTION', options: [240, 360, 480, 720], labels: ['240P PS1', '360P', '480P', '720P'], get: () => gfx.settings.height, set: set('height') },
         { type: 'choice', label: 'COLORS', options: [0, 0.6, 1], labels: ['CLASSIC', 'VIVID', 'EXTRA VIVID'], get: () => gfx.settings.color, set: set('color') },
         { type: 'toggle', label: '30 FPS LOCK', get: () => !!gfx.settings.fps30, set: (v) => gfx.set('fps30', v) },
@@ -1031,7 +1060,7 @@ class App {
 
 export async function create(gfx, params) {
   const app = new App(gfx, params);
-  app.start().catch((e) => { console.error(e); window.__error = String((e && e.stack) || e); });
+  app.start().catch((e) => buildFailed(e, 'GLOAMING VALE HIT A SNAG WHILE LOADING'));
   window.__app = app;
   return app;
 }

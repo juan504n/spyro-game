@@ -9,9 +9,7 @@ import { WATER_LEVEL } from '../../level.js';
 export const TAU = Math.PI * 2;
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
-export const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 export const mulc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-export const addc = (c, k) => [c[0] + k, c[1] + k, c[2] + k];
 export const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 export const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -81,11 +79,6 @@ export function shade(y0, c0, y1, c1, noise = 0) {
     const n = noise ? 1 + (h3(x, y, z) - 0.5) * 2 * noise : 1;
     return [(a[0] + (b[0] - a[0]) * t) * n, (a[1] + (b[1] - a[1]) * t) * n, (a[2] + (b[2] - a[2]) * t) * n];
   };
-}
-
-/** Radial-ish colour: darker toward the bottom of a lump centred at cy with radius r, plus noise. */
-export function lumpShade(cy, r, dark, light, noise = 0.05) {
-  return shade(cy - r, dark, cy + r * 0.9, light, noise);
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -295,17 +288,6 @@ export function tube(b, pts, radii, o = {}) {
   };
   if (capStart) cap(0, capStart, -1);
   if (capEnd) cap(n - 1, capEnd, 1);
-}
-
-/** Smooth polyline of `n` points along a gentle bezier: from p0, first heading `h0`, arriving at p1. */
-export function curve(p0, p1, bend = [0, 0, 0], n = 4) {
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1);
-    const k = 4 * t * (1 - t); // 0 at the ends, 1 in the middle
-    out.push([lerp(p0[0], p1[0], t) + bend[0] * k, lerp(p0[1], p1[1], t) + bend[1] * k, lerp(p0[2], p1[2], t) + bend[2] * k]);
-  }
-  return out;
 }
 
 // ------------------------------------------------------------------------------------------------------------------

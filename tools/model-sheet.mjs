@@ -3,7 +3,7 @@
 //        [--look smooth|ps1] [--cols 2] [--scale 1] [--dist 1] [--opts '{"still":1}']      (--scale: the picture upscaled; --dist: the camera's distance, x1 for Spyro, x3 for a 5 m object)     needs the dev server on :5173 (GV_HMR=0 recommended)
 // Views (Spyro faces +z; centre c = model height * 0.5):
 //   front front34 side back34 back top head head34 headside game (the chase camera's distance/FOV at 240p, x3)
-import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+import { chromium } from './lib/browser.mjs';
 import { writePNG, upscale } from './png.mjs';
 
 const args = process.argv.slice(2);

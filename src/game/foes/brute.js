@@ -37,7 +37,7 @@ export const brute = {
         e.yaw = turnTo(e.yaw, to, 0.8, dt);
         if (e.st >= B.raise) {
           ctx.emit('bash', { x: e.x, y: e.y, z: e.z, r: B.slamR, by: e });
-          if (!hero.dead && dp < B.slamR + hero.r && hero.y - e.y < B.jumpOver) ctx.emit('hurt', { x: e.x, z: e.z, by: e });
+          if (!hero.dead && dp < B.slamR + hero.r && Math.abs(hero.y - e.y) < B.jumpOver) ctx.emit('hurt', { x: e.x, z: e.z, by: e });
           e.state = 'vent'; e.st = 0; e.shutT = 0;
         }
         break;

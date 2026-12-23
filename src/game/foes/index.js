@@ -42,7 +42,7 @@ export { BRUTE } from './brute.js';
 export { GUST } from './gust.js';
 export { SHELL } from './shell.js';
 export { DRIFT } from './drift.js';
-export { MANNER, mannerIdle, mannerPose, hasManners } from './manner.js';
+export { MANNER, mannerIdle, mannerPose, hasManners, endManner } from './manner.js';
 export { ROSTERS, rosterOf, foeOf, summonOf } from './roster.js';
 
 /** The brains by name. Each: init(e), step(e, dt, ctx), struck(e, attack, side) -> 'kill' | 'ring' | 'ignore' | 'boom' | 'wound' | 'smash' | 'flip', pose(e), and `front`: the half angle of what it guards. */

@@ -7,6 +7,7 @@
 //     <id>         a short lowercase word: the REALMS key, the folder src/game/<id>, ?world=<id>, the progress key
 //     --door       the id of the door of Dawnhaven that opens onto the realm (default: the id); --wake-door sets that door's `target` in src/game/home/level.js
 //     --root       work in another checkout of the repo (the foundry's own test does)
+import { isMain } from './lib/main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -99,7 +100,7 @@ process.exitCode = failed.length + own ? 1 : 0;
   return { ok: true, dir, problems, woke, door };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const a = parse(process.argv.slice(2)), id = a._[0];
   if (!id) { console.log('usage: node tools/new-realm.mjs <id> --name "REALM NAME" [--tagline "..."] [--door <door id>] [--wake-door] [--root <dir>] [--no-check] [--dry]'); process.exit(1); }
   const root = a.root ? path.resolve(a.root) : HERE;

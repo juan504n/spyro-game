@@ -55,12 +55,17 @@ export class Storm extends Objective {
     return best < STORM.reach ? bs : Infinity;
   }
 
+  /** the refuges that lie ahead of him again are refuges again: he comes to them a second time, and they are his checkpoints again */
+  _forget() {
+    while (this.last >= 0 && this.cum[this.last] > this.P + STORM.refugeR) this.last = Math.max(-1, ...this.refuges.filter((ri) => ri < this.last));
+  }
+
   _setBack() {
     if (this.done || this.restored) return;
     const p = this.game.player;
     let s = this._project(p.x, p.z, this.P);
     if (!Number.isFinite(s)) { s = this._project(p.x, p.z, this.P, true); if (s > this.P) s = Infinity; }       // (set back far behind where he fell: the race is taken up where he stands now)
-    if (Number.isFinite(s)) this.P = s;
+    if (Number.isFinite(s)) { this.P = s; this._forget(); }
     this.S = this.P - this.lead0;
     this.hurtT = 0;
     this.game.hud.hint('THE STORM IS BEHIND YOU AGAIN: RUN!', 3.5);
@@ -85,18 +90,18 @@ export class Storm extends Objective {
         // he is nowhere near the stretch he was on (the TRAVEL menu, a set-back). Behind it: the race is taken up where he stands, the storm its lead behind him. Ahead of it, or off the route
         // altogether: the storm cannot reach him there (and a warp ahead is not progress: he has not come by the way)
         const far = this._project(p.x, p.z, this.P, true);
-        if (Number.isFinite(far) && far < this.P) { this.P = far; this.S = Math.min(this.S, far - this.lead0); } else onRoute = false;
+        if (Number.isFinite(far) && far < this.P) { this.P = far; this._forget(); this.S = Math.min(this.S, far - this.lead0); } else onRoute = false;
       }
     }
     const lead = this.P - this.S;
     // the storm's pace: a steady one, pressing when he is near and easing when he is far ahead (so the race is a race for a hero who is quick and for one who is not)
     const mul = lead > STORM.far ? STORM.farMul : lead < STORM.near ? STORM.nearMul : 1;
     this.S += this.base * mul * dt;
-    // refuges: the hero is safe there, and it is his checkpoint
+    // refuges: the hero is safe there, and it is his checkpoint, once he STANDS on it (one saved in the air beside the island set him back over the clouds, to fall and drown there for ever)
     this.refuges.forEach((ri) => {
       if (ri <= this.last) return;
       const q = this.route[ri];
-      if (!p.dead && Math.hypot(p.x - q[0], p.z - q[1]) < STORM.refugeR) {
+      if (!p.dead && p.grounded && !p.inWater && Math.hypot(p.x - q[0], p.z - q[1]) < STORM.refugeR) {
         this.last = ri;
         g.setCheckpoint({ x: p.x, y: p.y, z: p.z, yaw: p.yaw });
         g.audio?.sfx('trial_pop', { vol: 0.6 });

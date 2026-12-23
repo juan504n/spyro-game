@@ -83,7 +83,8 @@ export function crystalSpire(kit, { x, z, rot = 0, scale = 1, y, color, h }) {
     }
     kit.glow(0, H * 0.5, 0, { color: spec.glow, size: 9 * (H / 8), pool: 7 * (H / 8), flicker: 0.04 });
     kit.emitter(0, H * 0.9, 0, { kind: 'sparkle', rate: 4, radius: 1.8 });
-    kit.cyl(0, 0, rad * 2.2, 0, H * 0.8);
+    kit.cyl(0, 0, rad * 2.2, 0, H * 0.4);                 // (the cluster round its foot ...
+    kit.cyl(0, 0, rad * 1.15, H * 0.4, H * 0.95);         //  ... and the one tall crystal above it)
     kit.caster(0, 0, rad * 2.0, H * 0.85, 0.35);
   });
 }

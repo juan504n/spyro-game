@@ -9,6 +9,7 @@ export const AIM = {
   rate: 5.5,       // rad/s: how fast he swings round to it
   range: 7.5,      // m: a little more than the flame's reach
   minDist: 0.6,
+  height: 4,       // m: how far above or below him a target may be (the flame reaches 2.4): what stands on the terrace overhead does not turn him
 };
 
 const TAU = Math.PI * 2;
@@ -16,12 +17,13 @@ const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= TAU; while (
 
 /**
  * Bearing (radians, the same atan2(dx, dz) convention as Player.yaw) of the target closest to straight ahead of (x, z) facing `yaw`,
- * or null when nothing is inside the cone. targets: [{ x, z, r }] (r = its radius, which extends the range).
+ * or null when nothing is inside the cone. targets: [{ x, y, z, r }] (r = its radius, which extends the range; y counts when both it and the hero's `y` are given).
  */
-export function aimBearing(x, z, yaw, targets, o = AIM) {
+export function aimBearing(x, z, yaw, targets, o = AIM, y = undefined) {
   let best = null, bestErr = o.cone;
   for (const t of targets) {
     const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz);
+    if (y !== undefined && t.y !== undefined && Math.abs(t.y - y) > o.height) continue;
     if (d < o.minDist || d > o.range + (t.r || 0)) continue;
     const b = Math.atan2(dx, dz);
     const err = Math.abs(angDiff(b, yaw));

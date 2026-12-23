@@ -70,6 +70,9 @@ export function glassBridge(kit, { x, z, x2, z2, y1, y2, width }) {
   }));
 }
 
+/** m: how far the lighthouse's drum goes down into the rock */
+const SKIRT = 16;
+
 /**
  * The lighthouse of the headland: a stone plinth, a tapering tower banded white and sea-green, a gallery, the lantern room - panes of sea-glass between brass bars, a light in it that shines over the whole
  * Reach - and a copper roof with a finial. A door at the foot facing +z. ORIGIN = the ground at its foot; 40 m tall. Solid.
@@ -78,7 +81,8 @@ export function lighthouse(kit, { x, z, rot = 0, scale = 1, y }) {
   kit.at(x, z, { rot, scale, y }, () => {
     const stone = kit.b('cliff'), brass = kit.b('metal_brass'), glass = kit.b('glass', { mode: 'half', double: true }), cap = kit.b('flagstone');
     const band = (yy, pale) => (Math.floor(yy / 4.2) % 2 === 0 ? [1.18, 1.2, 1.12] : pale);
-    // the plinth: two steps
+    // the plinth: two steps, on a drum of the headland's stone that goes down past the edge of the cliff (the ridge is narrower than the plinth: without it the plinth hung in the air)
+    stone.lathe([[8.2, -SKIRT], [8.2, 0]], 14, { tile: 3.4, color: [0.9, 0.98, 0.96], smooth: true });
     cap.lathe([[8.2, 0], [8.2, 0.6], [7.2, 0.6], [7.2, 1.2], [6.4, 1.2], [6.4, 1.6]], 14, { tile: 3, color: [1.0, 1.02, 1.0], smooth: false });
     // the shaft: a taper from 5.2 to 3.3 over 28 m, banded (a colour function of the height)
     stone.lathe([[5.2, 1.6], [4.8, 8], [4.3, 16], [3.8, 24], [3.4, 29]], 14, { tile: 3.4, color: (px, py) => band(py, [0.56, 0.9, 0.82]), smooth: true });
@@ -118,7 +122,7 @@ export function lighthouse(kit, { x, z, rot = 0, scale = 1, y }) {
       const fx = sd * 60;
       beam.quad([0, 32.2, -1.2], [fx, 33.4, -16], [fx, 33.4, 16], [0, 32.2, 1.2], { uv: [0, 0, 1, 2], color: [0.6, 1.0, 0.9], emissive: 0.8, alpha: 0.4 }, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
     }
-    kit.cyl(0, 0, 8.0, 0, 1.0, { top: true });
+    for (const [r, y0, y1] of [[8.2, -SKIRT, 0.6], [7.2, 0.6, 1.2], [6.4, 1.2, 1.6]]) kit.cyl(0, 0, r, y0, y1, { top: true });          // (each tread is its own: he stands on what he sees, and can walk up them)
     kit.cyl(0, 0, 5.2, 0, 30);
     kit.caster(0, 0, 7, 36, 0.3);
   });
