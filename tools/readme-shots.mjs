@@ -1,4 +1,4 @@
-// The pictures of the README, taken again: every frame of a place that docs/shots holds is in the list below, with its world, where the hero is, where the camera is and what the hour is, so that the
+// The pictures of the README and of the pages in docs/, taken again: every frame of a place that docs/shots holds is in the list below, with its world, where the hero is, where the camera is and what the hour is, so that the
 // pictures can follow the game instead of ageing beside it. They are taken in the default smooth look, through the game's own renderer, at 960x720.
 //   node tools/readme-shots.mjs [name or number ...] [--out docs/shots] [--jobs 3] [--quality 86]
 //   (needs the dev server on :5173; GV_URL=... for another)   e.g. `node tools/readme-shots.mjs 07 emberfall` takes the windmill and every picture with emberfall in its name
