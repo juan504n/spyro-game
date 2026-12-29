@@ -39,5 +39,6 @@ an enemy at the start, shift a chest onto the road, make the layout non-determin
 each running the relevant check) is the way; keep the mutations list in the commit message or DESIGN.md.
 
 ## Shipping
-README and `docs/DESIGN.md` (a **Round N** entry before the previous one; the Worlds table gains the realm), `npm run build:single` (writes `docs/index.html`; `-- --artifact` writes `dist/artifact.html`), smoke-test the built
+The docs: `docs/worlds.md` gains the realm's section and `docs/DESIGN.md` a **Round N** entry before the previous one; tools and tests go in `docs/development.md`, foes and trials in `docs/foes-and-trials.md`. The README is a front page and stays
+under 900 words: a new realm is one row of its Worlds table and nothing more, `npm run build:single` (writes `docs/index.html`; `-- --artifact` writes `dist/artifact.html`), smoke-test the built
 file (`GV_URL=file:///.../docs/index.html node tools/portal-test.mjs`), commit (message ends with the two trailers the session asks for), `git push -u origin <branch>`, republish the Artifact. No PR unless asked.

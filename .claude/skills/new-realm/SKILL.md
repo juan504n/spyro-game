@@ -67,8 +67,8 @@ fails (*world songs*). A song is a score (notation and the format in `src/engine
 the same chord roots so that the crossfade between them is never a clash, give the pedal or the bass a note a phone's speaker can play (nothing under 80 Hz carries the harmony), then `node tools/music-sheet.mjs <id>` reads it back (the key and the
 tempo the audio has, the level of every part, the pulse of the bar) and `node tools/music-check.mjs --write` pins it. Register it in `songs.js`; `node tools/music-test.mjs` plays it in the game.
 
-**8. Ship** (see `reference/verification.md`): the other worlds unchanged (`world-hash`) or the change pinned on purpose, the regression suite, mutation-check what you added, README and `docs/DESIGN.md`
-(a "Round N" entry before the previous round's), `npm run build:single`, smoke-test the built file, commit with the repo's trailers, push, republish the Artifact.
+**8. Ship** (see `reference/verification.md`): the other worlds unchanged (`world-hash`) or the change pinned on purpose, the regression suite, mutation-check what you added, the docs: a section in `docs/worlds.md`,
+`docs/DESIGN.md` (a "Round N" entry before the previous round's), and in the README **only a row of its Worlds table** (it is a front page: under 900 words, no design notes, no numbers, no history), `npm run build:single`, smoke-test the built file, commit with the repo's trailers, push, republish the Artifact.
 
 ## The realms still to make
 
