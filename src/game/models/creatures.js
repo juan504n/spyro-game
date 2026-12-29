@@ -10,7 +10,6 @@
 // snufflewisp  the shadows that circle a lantern that is out (systems/beacons.js)
 // butterfly  the blue butterflies (ambient ones and the healing ones), looks azure | cyan | violet | sky | pearl | shiny
 import { createSpyro } from './creatures/spyro.js';
-import { createTaper } from './creatures/taper.js';
 import { createSnuffer } from './creatures/snuffer.js';
 import { createBunny } from './creatures/bunny.js';
 import { createElder } from './creatures/elder.js';
@@ -33,11 +32,6 @@ export const CREATURES = {
     create: createSpyro,
     size: 2.6,
     note: 'Hero dragon. Pose { speed, grounded, vy, glide, charge, flame, turn, hurt, land, dead, cheer, look, t }. anchors: mouth, back.',
-  },
-  taper: {
-    create: createTaper,
-    size: 2.6,
-    note: 'Taper, the lamplighter dragon: a proposed hero (not used by the game yet). The same pose and anchors as the hero.',
   },
   snuffer: {
     create: createSnuffer,
